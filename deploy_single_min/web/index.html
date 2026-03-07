@@ -1,0 +1,73 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fitting Space | AI Virtual Fitting</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="top-nav">
+        <div class="nav-left">
+            <a href="studio.html" class="nav-btn-studio">FitStream</a>
+        </div>
+        <div class="nav-right">
+            <div class="search-container">
+                <input id="catalogSearchInput" type="text" class="search-input" placeholder="SEARCH">
+            </div>
+            <a href="fitmate.html" class="nav-text-btn" data-fitmate-open-page>FITMATE</a>
+            <a href="#" class="nav-text-btn">FAVORITES</a>
+            <a href="#" class="nav-text-btn" onclick="openLoginModal()">LOG IN</a>
+        </div>
+    </nav>
+
+    <header>
+        <a href="index.html" class="logo">Fitting Space</a>
+    </header>
+
+    <div class="wrapper">
+        <aside class="sidebar">
+            <div class="menu-item-container"><a href="#" class="menu-item" data-category-link="all">ALL</a></div>
+            <div class="menu-item-container"><a href="#" class="menu-item" data-category-link="upper">UPPER</a></div>
+            <div class="menu-item-container"><a href="#" class="menu-item" data-category-link="bottom">BOTTOM</a></div>
+            <div class="menu-item-container"><a href="#" class="menu-item" data-category-link="overall">OVERALL</a></div>
+        </aside>
+
+        <main class="main-content">
+            <div id="catalogMeta" class="catalog-meta">Loading catalog...</div>
+            <div class="product-grid"></div>
+            <div id="catalogEmpty" class="empty-state" hidden>No products found.</div>
+        </main>
+    </div>
+
+    <div class="chatbot-container">
+        <div class="chatbot-icon" onclick="toggleChatbot()">FitMate</div>
+        <div class="chat-window" id="chatWindow">
+            <div class="chat-header">
+                <span>FitMate AI Support</span>
+                <div>
+                    <span onclick="expandChatbot()" class="chat-header-action" title="Expand">[ ]</span>
+                    <span onclick="toggleChatbot()" class="chat-header-action" title="Close">X</span>
+                </div>
+            </div>
+            <div id="chatMessages" class="chat-messages">
+                <p><strong>FitMate:</strong> Ask for fit ideas, styling direction, or a product code to try in FitStream.</p>
+            </div>
+            <div id="chatStatus" class="chat-status-copy" hidden></div>
+            <div class="quick-replies">
+                <button class="quick-btn" data-fitmate-action="recommend-body">Recommend by body type</button>
+                <button class="quick-btn" data-fitmate-action="recommend-outfit">Find similar outfit</button>
+            </div>
+            <div class="chat-input">
+                <label for="chatFile" class="chat-upload-label" title="Upload image">+</label>
+                <input type="file" id="chatFile" hidden accept="image/*">
+                <input id="chatTextInput" type="text" placeholder="Type your message...">
+                <button id="chatSendButton" class="chat-send-btn">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app-config.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

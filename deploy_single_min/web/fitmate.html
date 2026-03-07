@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitMate Workspace</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="fitmate-page-shell">
+    <nav class="top-nav fitmate-top-nav">
+        <div class="nav-left">
+            <a href="index.html" class="nav-text-btn">BACK TO SHOP</a>
+        </div>
+        <div class="nav-right">
+            <a href="studio.html" class="nav-btn-studio">FitStream</a>
+        </div>
+    </nav>
+
+    <header class="fitmate-page-header">
+        <div class="fitmate-page-copy">
+            <a href="index.html" class="logo fitmate-logo">FitMate</a>
+            <p class="fitmate-page-subtitle">Persistent styling workspace for chat, recommendations, and current product context.</p>
+        </div>
+        <div class="fitmate-page-actions">
+            <a id="fitmateReturnLink" href="index.html" class="btn-sub fitmate-page-action-link">Return</a>
+            <button id="fitmateResetButton" type="button" class="btn-main fitmate-page-action-btn">Reset Conversation</button>
+        </div>
+    </header>
+
+    <main class="fitmate-workspace" data-fitmate-page>
+        <section class="fitmate-main-panel">
+            <div class="fitmate-panel-head">
+                <div>
+                    <span id="fitmateSourceBadge" class="fitmate-source-badge">Workspace</span>
+                    <h2 class="fitmate-panel-title">Conversation</h2>
+                </div>
+                <button id="fitmateRecommendButton" type="button" class="btn-sub fitmate-panel-action">Refresh Recommendations</button>
+            </div>
+
+            <div id="chatMessages" class="chat-messages fitmate-page-messages"></div>
+            <div id="chatStatus" class="chat-status-copy" hidden></div>
+
+            <div class="quick-replies fitmate-page-quick-replies">
+                <button class="quick-btn" data-fitmate-action="recommend-body">Recommend by body type</button>
+                <button class="quick-btn" data-fitmate-action="recommend-outfit">Find similar outfit</button>
+            </div>
+
+            <div class="chat-input fitmate-page-input">
+                <label for="chatFile" class="chat-upload-label" title="Upload image">+</label>
+                <input type="file" id="chatFile" hidden accept="image/*">
+                <input id="chatTextInput" type="text" placeholder="Ask FitMate about the current context...">
+                <button id="chatSendButton" class="chat-send-btn">Send</button>
+            </div>
+        </section>
+
+        <aside class="fitmate-context-panel">
+            <section class="fitmate-context-card">
+                <span class="fitmate-context-label">Source</span>
+                <strong id="fitmateContextCatalog" class="fitmate-context-value">ALL</strong>
+                <p class="fitmate-context-copy">FitMate carries over the active page, selected product, and current filters when you jump into this workspace.</p>
+                <div class="fitmate-session-line">Session <code id="fitmateContextSession">-</code></div>
+            </section>
+
+            <section id="fitmateContextProduct" class="fitmate-context-card fitmate-context-product" hidden>
+                <span class="fitmate-context-label">Selected Product</span>
+                <div class="fitmate-context-product-card">
+                    <img id="fitmateContextProductImage" src="" alt="Selected product">
+                    <div class="fitmate-context-product-copy">
+                        <strong id="fitmateContextProductName">-</strong>
+                        <span id="fitmateContextProductCode">-</span>
+                        <p id="fitmateContextProductSummary">-</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="fitmateContextAnalysis" class="fitmate-context-card" hidden>
+                <span class="fitmate-context-label">Studio Snapshot</span>
+                <div class="fitmate-analysis-grid">
+                    <div class="fitmate-analysis-item">
+                        <span>Body</span>
+                        <strong id="fitmateContextBody">-</strong>
+                    </div>
+                    <div class="fitmate-analysis-item">
+                        <span>Face</span>
+                        <strong id="fitmateContextFace">-</strong>
+                    </div>
+                    <div class="fitmate-analysis-item">
+                        <span>Emotion</span>
+                        <strong id="fitmateContextEmotion">-</strong>
+                    </div>
+                </div>
+                <div class="fitmate-prompt-block">
+                    <span>Prompt</span>
+                    <p id="fitmateContextPrompt">-</p>
+                </div>
+            </section>
+
+            <section class="fitmate-context-card">
+                <span class="fitmate-context-label">Actions</span>
+                <div class="fitmate-context-actions">
+                    <button id="fitmateAskProductButton" type="button" class="btn-main fitmate-context-action">Ask About Current Product</button>
+                    <a href="index.html" class="btn-sub fitmate-context-action">Browse Catalog</a>
+                </div>
+            </section>
+        </aside>
+    </main>
+
+    <script src="app-config.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fitting Space | Product Detail</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="top-nav">
+        <div class="nav-left">
+            <a href="studio.html" class="nav-btn-studio">FitStream</a>
+        </div>
+        <div class="nav-right">
+            <div class="search-container">
+                <input type="text" class="search-input" placeholder="SEARCH" readonly>
+            </div>
+            <a href="fitmate.html" class="nav-text-btn" data-fitmate-open-page>FITMATE</a>
+            <a href="#" class="nav-text-btn">FAVORITES</a>
+            <a href="index.html" class="nav-text-btn">BACK TO SHOP</a>
+        </div>
+    </nav>
+
+    <header class="detail-header">
+        <a href="index.html" class="logo detail-logo">Fitting Space</a>
+    </header>
+
+    <div class="wrapper">
+        <aside class="sidebar">
+            <div class="menu-item-container"><a href="index.html?category=all" class="menu-item">ALL</a></div>
+            <div class="menu-item-container"><a href="index.html?category=upper" class="menu-item">UPPER</a></div>
+            <div class="menu-item-container"><a href="index.html?category=bottom" class="menu-item">BOTTOM</a></div>
+            <div class="menu-item-container"><a href="index.html?category=overall" class="menu-item">OVERALL</a></div>
+        </aside>
+
+        <main class="main-content">
+            <div class="detail-container">
+                <div class="product-detail-left">
+                    <img id="detailMainImg" src="" alt="Product" class="detail-main-image">
+                    <div class="title-row detail-title-row">
+                        <h2 id="detailTitle" class="detail-title"></h2>
+                        <span class="favorite-btn" onclick="toggleHeart(this)">&#9825;</span>
+                    </div>
+                    <p id="detailPrice" class="detail-summary"></p>
+                    <p id="detailCode" class="detail-code"></p>
+                </div>
+
+                <div class="fitting-panel-right">
+                    <div class="fitting-header">
+                        <h3>AI VIRTUAL TRY-ON <span class="detail-guide-link" title="Azimuth: 0° front, 90° right, 180° back, 270° left. Elevation: -30° low angle, 0° eye level, 60° high angle.">Guide</span></h3>
+                    </div>
+
+                    <button class="btn-sub detail-upload-btn" onclick="document.getElementById('photoUpload').click()">UPLOAD PHOTO</button>
+                    <input type="file" id="photoUpload" hidden accept="image/*" onchange="previewUpload(this)">
+                    <input type="hidden" id="productImageUrl">
+
+                    <div id="backgroundSection" class="detail-background-section" hidden>
+                        <div class="detail-control-label">
+                            <span>Choose Background</span>
+                        </div>
+                        <div id="backgroundGrid" class="detail-background-grid"></div>
+                    </div>
+
+                    <div id="loadingIndicator" class="loading-indicator" hidden>
+                        <div class="spinner"></div>
+                        <p id="loadingText">Processing image...</p>
+                    </div>
+
+                    <div id="outputZone" class="upload-zone">
+                        <p class="upload-zone-copy">Your virtual fit will appear here</p>
+                    </div>
+
+                    <div class="detail-camera-panel">
+                        <div class="detail-control-label">
+                            <span>Camera Preview</span>
+                            <span id="cameraSummary">Front View | Eye Level</span>
+                        </div>
+
+                        <div class="detail-camera-stage">
+                            <div class="detail-camera-legend">
+                                <span class="detail-camera-legend-item is-azimuth"><i></i>Azimuth</span>
+                                <span class="detail-camera-legend-item is-elevation"><i></i>Elevation</span>
+                                <span class="detail-camera-legend-copy">Drag the green or pink handle directly.</span>
+                            </div>
+
+                            <canvas
+                                id="detailCameraCanvas"
+                                class="detail-camera-canvas"
+                                width="672"
+                                height="540"
+                                role="img"
+                                aria-label="Qwen camera angle preview"
+                            ></canvas>
+
+                            <div id="detailAnglePrompt" class="detail-angle-prompt">&lt;sks&gt; front view eye-level shot medium shot</div>
+                        </div>
+
+                        <div class="detail-angle-guide">
+                            <p>Azimuth (Horizontal Rotation): 0&deg; front, 90&deg; right, 180&deg; back, 270&deg; left</p>
+                            <p>Elevation (Vertical Angle): -30&deg; low angle, 0&deg; eye level, 60&deg; high angle</p>
+                        </div>
+
+                        <div class="detail-preset-group">
+                            <div class="detail-preset-row">
+                                <span class="detail-preset-label">View</span>
+                                <div class="detail-preset-buttons">
+                                    <button type="button" class="detail-preset-btn" data-azimuth-preset="0">Front</button>
+                                    <button type="button" class="detail-preset-btn" data-azimuth-preset="90">Right</button>
+                                    <button type="button" class="detail-preset-btn" data-azimuth-preset="180">Back</button>
+                                    <button type="button" class="detail-preset-btn" data-azimuth-preset="270">Left</button>
+                                </div>
+                            </div>
+                            <div class="detail-preset-row">
+                                <span class="detail-preset-label">Angle</span>
+                                <div class="detail-preset-buttons">
+                                    <button type="button" class="detail-preset-btn" data-elevation-preset="-30">Low</button>
+                                    <button type="button" class="detail-preset-btn" data-elevation-preset="0">Eye</button>
+                                    <button type="button" class="detail-preset-btn" data-elevation-preset="60">High</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="detail-control-group">
+                        <div class="detail-control-label">
+                            <span>Azimuth (Horizontal Rotation)</span>
+                            <span id="azimuthValue">0&deg;</span>
+                        </div>
+                        <input id="azimuthSlider" class="detail-range-input" type="range" min="0" max="359" step="1" value="0">
+                    </div>
+
+                    <div class="detail-control-group">
+                        <div class="detail-control-label">
+                            <span>Elevation (Vertical Angle)</span>
+                            <span id="elevationValue">0&deg;</span>
+                        </div>
+                        <input id="elevationSlider" class="detail-range-input" type="range" min="-30" max="60" step="1" value="0">
+                    </div>
+
+                    <div class="action-btns">
+                        <button id="generateBtn" class="btn-main detail-generate-btn" onclick="runDetailTryOnPipeline()" disabled>GENERATE AI FITTING</button>
+                        <button id="saveBtn" class="btn-sub" onclick="saveDetailResult()" hidden>SAVE</button>
+                        <button id="shareBtn" class="btn-sub" onclick="shareDetailProduct()" hidden>SHARE</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="detailImagesContainer" class="detail-images-container"></div>
+        </main>
+    </div>
+
+    <script src="app-config.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

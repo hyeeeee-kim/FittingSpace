@@ -1,0 +1,53 @@
+# secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# python
+**/.venv/
+**/.venv*/
+**/venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.tmp_py314_wheels_check/
+*.py[cod]
+*.pyo
+*.pyd
+
+# coverage / reports
+.coverage
+coverage.xml
+htmlcov/
+.cache/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# logs / temp
+*.log
+*.tmp
+*.bak
+result_*.json
+
+# local db
+*.db
+*.sqlite
+*.sqlite3
+
+# node
+node_modules/
+
+# generated runtime artifacts
+deploy_single_min/runtime/jobs/
+deploy_single_min/runtime/logs/
+deploy_single_min/runtime/realtime/
+deploy_single_min/runtime/overlays/

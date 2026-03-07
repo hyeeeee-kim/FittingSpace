@@ -1,0 +1,591 @@
+{
+  "items": [
+    {
+      "code": "upper_001",
+      "name": "옥스포드 셔츠",
+      "category": "upper",
+      "gender": "male",
+      "style_tags": [
+        "미니멀",
+        "오피스"
+      ],
+      "price": "",
+      "summary": "미니멀, 오피스 | MALE",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_001/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_001/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_001/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_001/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_001/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Replace the upper garment with 옥스포드 셔츠 from the reference image while preserving the person's identity, pose, and lighting.",
+      "aliases": [
+        "upper_001",
+        "UPPER_001",
+        "옥스포드 셔츠",
+        "??????",
+        "oxford shirt",
+        "oxford_shirt"
+      ]
+    },
+    {
+      "code": "upper_002",
+      "name": "브이넥 니트",
+      "category": "upper",
+      "gender": "male",
+      "style_tags": [
+        "미니멀",
+        "데이트"
+      ],
+      "price": "",
+      "summary": "미니멀, 데이트 | MALE",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_002/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_002/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_002/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_002/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_002/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Replace the upper garment with 브이넥 니트 from the reference image while preserving the person's identity, pose, and lighting.",
+      "aliases": [
+        "upper_002",
+        "UPPER_002",
+        "브이넥 니트",
+        "?????",
+        "v-neck knit",
+        "vneck knit"
+      ]
+    },
+    {
+      "code": "upper_003",
+      "name": "크롭 데님 자켓",
+      "category": "upper",
+      "gender": "female",
+      "style_tags": [
+        "캐주얼",
+        "스트릿"
+      ],
+      "price": "",
+      "summary": "캐주얼, 스트릿 | FEMALE",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_003/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_003/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_003/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_003/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_003/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Replace the upper garment with 크롭 데님 자켓 from the reference image while preserving the person's identity, pose, and lighting.",
+      "aliases": [
+        "upper_003",
+        "UPPER_003",
+        "크롭 데님 자켓",
+        "??????",
+        "cropped denim jacket"
+      ]
+    },
+    {
+      "code": "upper_004",
+      "name": "린넨 셔츠",
+      "category": "upper",
+      "gender": "unisex",
+      "style_tags": [
+        "미니멀",
+        "휴양지"
+      ],
+      "price": "",
+      "summary": "미니멀, 휴양지 | UNISEX",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_004/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_004/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_004/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_004/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_004/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Replace the upper garment with 린넨 셔츠 from the reference image while preserving the person's identity, pose, and lighting.",
+      "aliases": [
+        "upper_004",
+        "UPPER_004",
+        "린넨 셔츠",
+        "????",
+        "linen shirt"
+      ]
+    },
+    {
+      "code": "upper_005",
+      "name": "그래픽 티셔츠",
+      "category": "upper",
+      "gender": "unisex",
+      "style_tags": [
+        "스트릿",
+        "페스티벌"
+      ],
+      "price": "",
+      "summary": "스트릿, 페스티벌 | UNISEX",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_005/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_005/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_005/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_005/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_005/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Replace the upper garment with 그래픽 티셔츠 from the reference image while preserving the person's identity, pose, and lighting.",
+      "aliases": [
+        "upper_005",
+        "UPPER_005",
+        "그래픽 티셔츠",
+        "??????",
+        "graphic tee",
+        "graphic t-shirt",
+        "graphic tshirt"
+      ]
+    },
+    {
+      "code": "upper_006",
+      "name": "터틀넥 이너",
+      "category": "upper",
+      "gender": "unisex",
+      "style_tags": [
+        "미니멀",
+        "레이어드"
+      ],
+      "price": "",
+      "summary": "미니멀, 레이어드 | UNISEX",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_006/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_006/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_006/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_006/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_006/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Replace the upper garment with 터틀넥 이너 from the reference image while preserving the person's identity, pose, and lighting.",
+      "aliases": [
+        "upper_006",
+        "UPPER_006",
+        "터틀넥 이너",
+        "?????",
+        "turtleneck inner"
+      ]
+    },
+    {
+      "code": "upper_007",
+      "name": "후드 집업",
+      "category": "upper",
+      "gender": "unisex",
+      "style_tags": [
+        "캐주얼",
+        "데일리"
+      ],
+      "price": "",
+      "summary": "캐주얼, 데일리 | UNISEX",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_007/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_007/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_007/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_007/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_007/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Replace the upper garment with 후드 집업 from the reference image while preserving the person's identity, pose, and lighting.",
+      "aliases": [
+        "upper_007",
+        "UPPER_007",
+        "후드 집업",
+        "????",
+        "hood zip-up",
+        "hoodie zipup"
+      ]
+    },
+    {
+      "code": "upper_008",
+      "name": "블레이저 자켓",
+      "category": "upper",
+      "gender": "male",
+      "style_tags": [
+        "포멀",
+        "오피스"
+      ],
+      "price": "",
+      "summary": "포멀, 오피스 | MALE",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_008/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_008/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_008/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_008/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/upper_008/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Replace the upper garment with 블레이저 자켓 from the reference image while preserving the person's identity, pose, and lighting.",
+      "aliases": [
+        "upper_008",
+        "UPPER_008",
+        "블레이저 자켓",
+        "??????",
+        "blazer jacket"
+      ]
+    },
+    {
+      "code": "bottom_001",
+      "name": "테이퍼드 슬랙스",
+      "category": "bottom",
+      "gender": "male",
+      "style_tags": [
+        "오피스",
+        "포멀"
+      ],
+      "price": "",
+      "summary": "오피스, 포멀 | MALE",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_001/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_001/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_001/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_001/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_001/look_03.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_001/look_04.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_001/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_001/product_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_001/product_03.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Replace the lower garment with 테이퍼드 슬랙스 from the reference image while preserving the person's identity, pose, and lighting.",
+      "aliases": [
+        "bottom_001",
+        "BOTTOM_001",
+        "테이퍼드 슬랙스",
+        "???????",
+        "tapered slacks"
+      ]
+    },
+    {
+      "code": "bottom_002",
+      "name": "와이드 데님 팬츠",
+      "category": "bottom",
+      "gender": "unisex",
+      "style_tags": [
+        "캐주얼",
+        "스트릿"
+      ],
+      "price": "",
+      "summary": "캐주얼, 스트릿 | UNISEX",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_002/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_002/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_002/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_002/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_002/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Replace the lower garment with 와이드 데님 팬츠 from the reference image while preserving the person's identity, pose, and lighting.",
+      "aliases": [
+        "bottom_002",
+        "BOTTOM_002",
+        "와이드 데님 팬츠",
+        "???????",
+        "wide denim pants"
+      ]
+    },
+    {
+      "code": "bottom_003",
+      "name": "크림 치노 팬츠",
+      "category": "bottom",
+      "gender": "male",
+      "style_tags": [
+        "미니멀",
+        "데이트"
+      ],
+      "price": "",
+      "summary": "미니멀, 데이트 | MALE",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_003/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_003/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_003/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_003/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_003/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Replace the lower garment with 크림 치노 팬츠 from the reference image while preserving the person's identity, pose, and lighting.",
+      "aliases": [
+        "bottom_003",
+        "BOTTOM_003",
+        "크림 치노 팬츠",
+        "??????",
+        "cream chino pants"
+      ]
+    },
+    {
+      "code": "bottom_004",
+      "name": "카고 팬츠",
+      "category": "bottom",
+      "gender": "unisex",
+      "style_tags": [
+        "스트릿",
+        "페스티벌"
+      ],
+      "price": "",
+      "summary": "스트릿, 페스티벌 | UNISEX",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_004/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_004/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_004/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_004/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_004/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Replace the lower garment with 카고 팬츠 from the reference image while preserving the person's identity, pose, and lighting.",
+      "aliases": [
+        "bottom_004",
+        "BOTTOM_004",
+        "카고 팬츠",
+        "????",
+        "cargo pants"
+      ]
+    },
+    {
+      "code": "bottom_005",
+      "name": "데님 쇼츠",
+      "category": "bottom",
+      "gender": "unisex",
+      "style_tags": [
+        "캐주얼",
+        "휴양지"
+      ],
+      "price": "",
+      "summary": "캐주얼, 휴양지 | UNISEX",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_005/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_005/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_005/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_005/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_005/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Replace the lower garment with 데님 쇼츠 from the reference image while preserving the person's identity, pose, and lighting.",
+      "aliases": [
+        "bottom_005",
+        "BOTTOM_005",
+        "데님 쇼츠",
+        "????",
+        "denim shorts"
+      ]
+    },
+    {
+      "code": "bottom_006",
+      "name": "블랙 스커트",
+      "category": "bottom",
+      "gender": "female",
+      "style_tags": [
+        "미니멀",
+        "데이트"
+      ],
+      "price": "",
+      "summary": "미니멀, 데이트 | FEMALE",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_006/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_006/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_006/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_006/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_006/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Replace the lower garment with 블랙 스커트 from the reference image while preserving the person's identity, pose, and lighting.",
+      "aliases": [
+        "bottom_006",
+        "BOTTOM_006",
+        "블랙 스커트",
+        "?????",
+        "black skirt"
+      ]
+    },
+    {
+      "code": "bottom_007",
+      "name": "조거 팬츠",
+      "category": "bottom",
+      "gender": "unisex",
+      "style_tags": [
+        "캐주얼",
+        "원마일웨어"
+      ],
+      "price": "",
+      "summary": "캐주얼, 원마일웨어 | UNISEX",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_007/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_007/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_007/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_007/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/bottom_007/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Replace the lower garment with 조거 팬츠 from the reference image while preserving the person's identity, pose, and lighting.",
+      "aliases": [
+        "bottom_007",
+        "BOTTOM_007",
+        "조거 팬츠",
+        "????",
+        "jogger pants"
+      ]
+    },
+    {
+      "code": "overall_001",
+      "name": "셔츠 원피스",
+      "category": "overall",
+      "gender": "female",
+      "style_tags": [
+        "미니멀",
+        "오피스"
+      ],
+      "price": "",
+      "summary": "미니멀, 오피스 | FEMALE",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_001/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_001/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_001/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_001/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_001/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Apply 셔츠 원피스 from the reference image to the person while preserving identity, pose, body proportions, and scene lighting.",
+      "aliases": [
+        "overall_001",
+        "OVERALL_001",
+        "셔츠 원피스",
+        "?????",
+        "shirt dress"
+      ]
+    },
+    {
+      "code": "overall_002",
+      "name": "블랙 미디 원피스",
+      "category": "overall",
+      "gender": "female",
+      "style_tags": [
+        "포멀"
+      ],
+      "price": "",
+      "summary": "포멀 | FEMALE",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_002/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_002/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_002/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_002/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_002/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Apply 블랙 미디 원피스 from the reference image to the person while preserving identity, pose, body proportions, and scene lighting.",
+      "aliases": [
+        "overall_002",
+        "OVERALL_002",
+        "블랙 미디 원피스",
+        "???????",
+        "black midi dress"
+      ]
+    },
+    {
+      "code": "overall_003",
+      "name": "데님 원피스",
+      "category": "overall",
+      "gender": "female",
+      "style_tags": [
+        "캐주얼"
+      ],
+      "price": "",
+      "summary": "캐주얼 | FEMALE",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_003/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_003/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_003/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_003/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_003/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Apply 데님 원피스 from the reference image to the person while preserving identity, pose, body proportions, and scene lighting.",
+      "aliases": [
+        "overall_003",
+        "OVERALL_003",
+        "데님 원피스",
+        "?????",
+        "denim dress"
+      ]
+    },
+    {
+      "code": "overall_004",
+      "name": "점프수트",
+      "category": "overall",
+      "gender": "female",
+      "style_tags": [
+        "캐주얼",
+        "데일리"
+      ],
+      "price": "",
+      "summary": "캐주얼, 데일리 | FEMALE",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_004/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_004/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_004/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_004/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_004/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Apply 점프수트 from the reference image to the person while preserving identity, pose, body proportions, and scene lighting.",
+      "aliases": [
+        "overall_004",
+        "OVERALL_004",
+        "점프수트",
+        "????",
+        "jumpsuit"
+      ]
+    },
+    {
+      "code": "overall_005",
+      "name": "플로럴 롱 원피스",
+      "category": "overall",
+      "gender": "female",
+      "style_tags": [
+        "데이트",
+        "휴양지"
+      ],
+      "price": "",
+      "summary": "데이트, 휴양지 | FEMALE",
+      "thumbnail_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_005/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "reference_image_url": "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_005/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+      "look_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_005/look_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D",
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_005/look_02.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "product_images": [
+        "https://fittingspaceimage6.blob.core.windows.net/fitting-space-ui-image/overall_005/product_01.jpg?sp=rl&st=2026-03-05T06:44:53Z&se=2026-03-13T14:59:53Z&spr=https&sv=2024-11-04&sr=c&sig=LykhwRU4SEh%2BAKocqAcnS6LlbNvAFJ8xWvGadhxyeGo%3D"
+      ],
+      "prompt": "Apply 플로럴 롱 원피스 from the reference image to the person while preserving identity, pose, body proportions, and scene lighting.",
+      "aliases": [
+        "overall_005",
+        "OVERALL_005",
+        "플로럴 롱 원피스",
+        "???????",
+        "floral long dress"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,132 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitStream</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="top-nav">
+        <div class="nav-left">
+            <a href="index.html" class="nav-text-btn">BACK TO SHOP</a>
+        </div>
+        <div class="nav-right">
+            <a href="fitmate.html" class="nav-text-btn" data-fitmate-open-page>FITMATE</a>
+        </div>
+    </nav>
+
+    <header class="studio-header">
+        <a href="index.html" class="logo studio-logo">FitStream</a>
+    </header>
+
+    <div class="wrapper studio-wrapper">
+        <div class="studio-layout">
+            <div class="studio-left">
+                <div class="section-title">LIVE TRY-ON</div>
+                <div class="camera-container">
+                    <div class="camera-box">
+                        <div class="camera-label">INPUT</div>
+                        <video id="inputCamera" autoplay playsinline muted></video>
+                    </div>
+                    <div id="outputCameraBox" class="camera-box camera-box-light">
+                        <div class="camera-label">OUTPUT</div>
+                        <video id="outputCamera" autoplay playsinline muted></video>
+                        <div id="decartOutputLoading" class="decart-output-loading">
+                            <div class="decart-output-spinner"></div>
+                            <div id="decartOutputLoadingText" class="decart-output-loading-text">DECART CONNECTING...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="studio-actions">
+                    <button class="btn-sub studio-action-btn" onclick="toggleCamera()">CAMERA ON/OFF</button>
+                    <button class="btn-main studio-action-btn" onclick="startRealtimeFit()">TRY-ON</button>
+                    <button class="btn-sub studio-action-btn" onclick="captureDecartOutput()">CAPTURE</button>
+                    <button id="captureTimerButton" class="btn-sub studio-action-btn studio-timer-btn" onclick="startCaptureTimer()">TIMER</button>
+                </div>
+
+                <div class="studio-settings">
+                    <div class="setting-grid">
+                        <label class="setting-item">
+                            <span>Gender</span>
+                            <select id="rtGender">
+                                <option value="" selected disabled>Select gender</option>
+                                <option value="male">male</option>
+                                <option value="female">female</option>
+                            </select>
+                        </label>
+                        <label class="setting-item">
+                            <span>Height(cm)</span>
+                            <input id="rtHeight" type="number" min="120" max="230" placeholder="e.g. 175">
+                        </label>
+                        <label class="setting-item">
+                            <span>Weight(kg)</span>
+                            <input id="rtWeight" type="number" min="30" max="250" placeholder="e.g. 70">
+                        </label>
+                        <label class="setting-item setting-item-wide">
+                            <span>Prompt</span>
+                            <input id="rtPrompt" type="text" placeholder="Optional manual prompt for Decart">
+                        </label>
+                    </div>
+                    <button class="btn-main studio-prompt-btn" onclick="applyDecartPrompt()">APPLY PROMPT</button>
+                </div>
+
+                <div class="section-title section-gap">TARGET PRODUCT CODE</div>
+                <div class="product-input-box">
+                    <input id="targetProductCode" type="text" placeholder="e.g. upper_005 or 옥스포드 셔츠">
+                    <button class="btn-main product-apply-btn" onclick="applyTargetProductCode()">APPLY</button>
+                </div>
+                <div id="productCodeStatus" class="studio-meta">Enter product code or product name.</div>
+
+                <div id="selectedProductCard" class="selected-product-card" hidden>
+                    <div class="selected-product-media">
+                        <img id="selectedProductImage" src="" alt="Selected product preview">
+                        <img id="selectedProductReferenceImage" src="" alt="Selected product reference">
+                    </div>
+                    <div class="selected-product-info">
+                        <strong id="selectedProductName">-</strong>
+                        <span id="selectedProductCodeLabel">-</span>
+                        <p id="selectedProductSummary">-</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="studio-right">
+                <div class="section-title">ANALYSIS SUMMARY</div>
+                <div class="dashboard-cards">
+                    <div class="dash-card">
+                        <span>Body Shape</span>
+                        <strong id="bodyTop1">-</strong>
+                    </div>
+                    <div class="dash-card">
+                        <span>Face Shape</span>
+                        <strong id="faceTop1">-</strong>
+                    </div>
+                    <div class="dash-card">
+                        <span>Emotion</span>
+                        <strong id="emotionTop1">-</strong>
+                    </div>
+                </div>
+
+                <div class="status-stack">
+                    <div id="rtStatus" class="studio-status">Camera is idle.</div>
+                    <div id="rtMeta" class="studio-meta">session=- | decart=off | camera=-</div>
+                </div>
+
+                <pre id="analysisJson" class="analysis-json">{}</pre>
+            </div>
+        </div>
+
+        <section class="studio-gallery-section">
+            <div class="section-title">CAPTURE GALLERY</div>
+            <div id="captureGalleryMeta" class="studio-meta">Loading captures...</div>
+            <div id="captureGalleryEmpty" class="empty-state" hidden>No captures yet.</div>
+            <div id="captureGalleryGrid" class="capture-gallery-grid"></div>
+        </section>
+    </div>
+
+    <script src="app-config.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

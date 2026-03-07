@@ -1,0 +1,27 @@
+{
+  "model": "text-embedding-3-large",
+  "dimension": 3072,
+  "count": 20,
+  "product_ids": [
+    "upper_001",
+    "upper_002",
+    "upper_003",
+    "upper_004",
+    "upper_005",
+    "upper_006",
+    "upper_007",
+    "upper_008",
+    "bottom_001",
+    "bottom_002",
+    "bottom_003",
+    "bottom_004",
+    "bottom_005",
+    "bottom_006",
+    "bottom_007",
+    "overall_001",
+    "overall_002",
+    "overall_003",
+    "overall_004",
+    "overall_005"
+  ]
+}
