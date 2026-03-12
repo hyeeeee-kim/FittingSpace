@@ -1,0 +1,27 @@
+{
+  "seed": 20260309,
+  "time_range_utc": {
+    "start": "2026-03-09T00:00:00Z",
+    "end": "2026-03-09T02:59:59Z"
+  },
+  "time_range_kst": {
+    "start": "2026-03-09T09:00:00+09:00",
+    "end": "2026-03-09T11:59:59+09:00"
+  },
+  "files": {
+    "raw_events.csv": 7229,
+    "raw_events_powerbi.csv": 7229,
+    "blob_assets.csv": 298,
+    "stream_metrics_1m.csv": 893,
+    "assistant_metrics_windowed.csv": 356,
+    "realtime_metrics_windowed.csv": 356,
+    "realtime_anomaly_windowed.csv": 180,
+    "ops_alert_log.csv": 3,
+    "daily_ops_summary.csv": 1
+  },
+  "notes": [
+    "style score dip between 2026-03-09 00:40Z and 00:44Z",
+    "assistant latency and hybrid failures between 2026-03-09 01:15Z and 01:25Z",
+    "realtime frame anomaly spike between 2026-03-09 02:10Z and 02:14Z"
+  ]
+}

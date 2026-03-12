@@ -10,6 +10,14 @@ function resolveDefaultDecartBase() {
     return window.location.origin;
 }
 
+function resolveDefaultEventsBase() {
+    const explicit = APP_CONFIG.eventsApiBase || APP_CONFIG.telemetryApiBase || window.EVENTS_API_BASE || window.TELEMETRY_API_BASE;
+    if (typeof explicit === "string" && explicit.trim()) return explicit.trim();
+    if (!IS_HTTP_PAGE) return "";
+    if (IS_LOCAL_HOST && window.location.port === "8000") return "http://127.0.0.1:7072";
+    return window.location.origin;
+}
+
 function pickNumber(value, fallback) {
     const num = Number(value);
     return Number.isFinite(num) ? num : fallback;
@@ -26,6 +34,7 @@ const API_BASE = {
     qwen: String(APP_CONFIG.qwenApiBase || window.QWEN_API_BASE || "https://qwen-api.azurewebsites.net").trim(),
     decart: String(resolveDefaultDecartBase()).trim(),
     assistant: String(resolveDefaultDecartBase()).trim(),
+    events: String(resolveDefaultEventsBase()).trim(),
     llm: String(APP_CONFIG.llmApiBase || window.LLM_API_BASE || "https://chatbot-api.azurewebsites.net").trim(),
 };
 
@@ -37,6 +46,9 @@ const FITMATE_SESSION_STORAGE_KEY = "fitmate_shared_session_id";
 const FITMATE_HISTORY_STORAGE_KEY = "fitmate_shared_history_v1";
 const FITMATE_UI_STORAGE_KEY = "fitmate_ui_state_v1";
 const FITMATE_CONTEXT_STORAGE_KEY = "fitmate_shared_context_v1";
+const FITMATE_STYLE_STORAGE_KEY = "fitmate_shared_style_v1";
+const TELEMETRY_SESSION_STORAGE_KEY = "fs_telemetry_session_id";
+const TELEMETRY_ANONYMOUS_STORAGE_KEY = "fs_telemetry_anonymous_id";
 const FITMATE_POPUP_WINDOW_NAME = "fitmate_workspace_window";
 const FITMATE_POPUP_FEATURES = "popup=yes,width=1280,height=920,left=120,top=80,resizable=yes,scrollbars=yes";
 const FITMATE_DEFAULT_WIDTH = 380;
@@ -56,6 +68,7 @@ const assistantState = {
     hydrated: false,
     viewportBound: false,
     contextSnapshot: null,
+    styleState: null,
     popupWindow: null,
     ui: {
         open: false,
@@ -107,6 +120,11 @@ const detailCameraState = {
     lastCanvasSize: "",
 };
 
+const telemetryState = {
+    pageViewed: false,
+    viewedProductCodes: new Set(),
+};
+
 let currentDetailProduct = null;
 
 function $(id) { return document.getElementById(id); }
@@ -117,6 +135,82 @@ function isFitMatePage() { return !!document.querySelector("[data-fitmate-page]"
 function apiUrl(service, path) {
     const base = String(API_BASE[service] || "").trim().replace(/\/$/, "");
     return base ? `${base}${path}` : path;
+}
+
+function getTelemetrySessionId() {
+    try {
+        const existing = sessionStorage.getItem(TELEMETRY_SESSION_STORAGE_KEY);
+        if (existing && existing.trim()) return existing.trim();
+        const generated = (window.crypto && typeof window.crypto.randomUUID === "function")
+            ? window.crypto.randomUUID()
+            : `telemetry_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+        sessionStorage.setItem(TELEMETRY_SESSION_STORAGE_KEY, generated);
+        return generated;
+    } catch (_) {
+        return `telemetry_${Date.now()}`;
+    }
+}
+
+function getTelemetryEventSessionId() {
+    return getTelemetrySessionId();
+}
+
+function getTelemetryAnonymousId() {
+    try {
+        const existing = localStorage.getItem(TELEMETRY_ANONYMOUS_STORAGE_KEY);
+        if (existing && existing.trim()) return existing.trim();
+        const generated = (window.crypto && typeof window.crypto.randomUUID === "function")
+            ? window.crypto.randomUUID()
+            : `anon_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+        localStorage.setItem(TELEMETRY_ANONYMOUS_STORAGE_KEY, generated);
+        return generated;
+    } catch (_) {
+        return "";
+    }
+}
+
+function getCurrentPageName() {
+    if (isFitMatePage()) return "fitmate";
+    if (isStudioPage()) return "studio";
+    if (isDetailPage()) return "detail";
+    return "catalog";
+}
+
+function getCurrentSelectedProductCode() {
+    if (isDetailPage()) return String(currentDetailProduct?.code || "").trim();
+    if (isStudioPage()) return String(studioState.selectedProductPreset?.code || "").trim();
+    const snapshot = getFitMateContextSnapshot();
+    return String(snapshot?.selected_product?.code || "").trim();
+}
+
+async function sendTelemetryEvent(eventName, payload = {}, options = {}) {
+    const target = apiUrl("events", "/api/events/collect");
+    if (!target) return null;
+    const body = {
+        event_name: String(eventName || "").trim(),
+        occurred_at: new Date().toISOString(),
+        session_id: String(options.sessionId || getTelemetrySessionId()).trim(),
+        anonymous_id: String(options.anonymousId || getTelemetryAnonymousId()).trim(),
+        locale: String(options.locale || navigator.language || "ko-KR").trim(),
+        language: String(options.language || String(navigator.language || "").split("-")[0] || "unknown").trim().toLowerCase(),
+        page: String(options.page || getCurrentPageName()).trim(),
+        selected_product_code: String(options.selectedProductCode || getCurrentSelectedProductCode()).trim(),
+        payload: payload && typeof payload === "object" ? payload : {},
+    };
+    if (!body.selected_product_code) delete body.selected_product_code;
+    if (!body.anonymous_id) delete body.anonymous_id;
+    try {
+        const response = await fetch(target, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+            keepalive: true,
+        });
+        if (!response.ok) return null;
+        return await response.json().catch(() => null);
+    } catch (_) {
+        return null;
+    }
 }
 function normalizeToken(value) { return String(value || "").trim().toLowerCase().replace(/[\s_-]+/g, ""); }
 function uniqueStrings(values) {
@@ -315,6 +409,14 @@ function renderDetailProduct(product) {
     if (isDetailPage()) resetDetailTryOnState();
     renderDetailGallery(product);
     refreshFitMateContextFromCurrentPage();
+    const productCode = String(product.code || "").trim();
+    if (productCode && !telemetryState.viewedProductCodes.has(productCode)) {
+        telemetryState.viewedProductCodes.add(productCode);
+        void sendTelemetryEvent("fs.shop.product_viewed", {
+            product_name: String(product.name || "").trim(),
+            category: String(product.category || "").trim().toLowerCase(),
+        }, { selectedProductCode: productCode, page: "detail" });
+    }
 }
 function getCurrentPageRelativeUrl() {
     const current = window.location.pathname.split("/").pop() || "index.html";
@@ -387,6 +489,20 @@ function buildFitMateStudioSnapshot() {
         face_shape: String($("faceTop1")?.textContent || "").trim(),
         emotion: String($("emotionTop1")?.textContent || "").trim(),
         manual_prompt: String($("rtPrompt")?.value || "").trim(),
+        latest_capture_url: String(studioState.captureItems?.[0]?.image_url || "").trim(),
+    };
+}
+function buildFitMateReusableImagesSnapshot(page, product) {
+    const detailTryonUrl = page === "detail"
+        ? String(detailTryOnState.finalOutputUrl || detailTryOnState.finalImageSrc || "").trim()
+        : "";
+    const studioCaptureUrl = page === "studio"
+        ? String(studioState.captureItems?.[0]?.image_url || "").trim()
+        : "";
+    return {
+        detail_tryon_url: detailTryonUrl,
+        studio_capture_url: studioCaptureUrl,
+        product_reference_url: String(product?.reference_image_url || "").trim(),
     };
 }
 function buildFitMateContextSnapshot() {
@@ -402,6 +518,7 @@ function buildFitMateContextSnapshot() {
             current_query: String(catalogState.currentQuery || "").trim(),
         },
         studio: page === "studio" ? buildFitMateStudioSnapshot() : null,
+        images: buildFitMateReusableImagesSnapshot(page, product),
         updated_at: new Date().toISOString(),
     };
 }
@@ -420,6 +537,24 @@ function saveFitMateContextSnapshot(snapshot) {
 function loadFitMateContextSnapshot() {
     try {
         const raw = getFitMateSharedItem(FITMATE_CONTEXT_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === "object" ? parsed : null;
+    } catch (_) {
+        return null;
+    }
+}
+function saveFitMateStyleState(styleState) {
+    assistantState.styleState = styleState && typeof styleState === "object" ? styleState : null;
+    if (!assistantState.styleState) {
+        removeFitMateSharedItem(FITMATE_STYLE_STORAGE_KEY);
+        return;
+    }
+    setFitMateSharedItem(FITMATE_STYLE_STORAGE_KEY, JSON.stringify(assistantState.styleState));
+}
+function loadFitMateStyleState() {
+    try {
+        const raw = getFitMateSharedItem(FITMATE_STYLE_STORAGE_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         return parsed && typeof parsed === "object" ? parsed : null;
@@ -598,6 +733,10 @@ function renderFitMateHistoryEntry(entry) {
         appendFitMateRecommendations(entry.items, entry.heading, false);
         return;
     }
+    if (entry.type === "style_result") {
+        appendFitMateStyleResult(entry.payload, false);
+        return;
+    }
     appendFitMateMessage(entry.role, entry.text, false);
 }
 function restoreFitMateHistory(persist = true) {
@@ -633,10 +772,9 @@ function createFitMateWidgetMarkup() {
             <div class="quick-replies">
                 <button class="quick-btn" data-fitmate-action="recommend-body">Recommend by body type</button>
                 <button class="quick-btn" data-fitmate-action="recommend-outfit">Find similar outfit</button>
+                <button class="quick-btn" data-fitmate-open-style>Review outfit image</button>
             </div>
             <div class="chat-input">
-                <label for="chatFile" class="chat-upload-label" title="Upload image">+</label>
-                <input type="file" id="chatFile" hidden accept="image/*">
                 <input id="chatTextInput" type="text" placeholder="Type your message...">
                 <button id="chatSendButton" class="chat-send-btn">Send</button>
             </div>
@@ -729,6 +867,15 @@ function bindFitMateOpenPageTriggers() {
             openFitMateWorkspace();
         });
     });
+    document.querySelectorAll("[data-fitmate-open-style]").forEach((trigger) => {
+        if (trigger.dataset.bound) return;
+        trigger.dataset.bound = "1";
+        trigger.addEventListener("click", (event) => {
+            event.preventDefault();
+            openFitMateWorkspace();
+            setChatStatus("Open the workspace to upload an outfit image.", "ok");
+        });
+    });
 }
 function bindFitMateViewportResize() {
     if (assistantState.viewportBound) return;
@@ -743,20 +890,23 @@ function syncFitMateSharedStateFromStorage(options = {}) {
     const nextSessionId = String(getFitMateSharedItem(FITMATE_SESSION_STORAGE_KEY) || "").trim();
     const nextHistory = loadFitMateHistory();
     const nextContext = loadFitMateContextSnapshot();
+    const nextStyleState = loadFitMateStyleState();
 
     assistantState.sessionId = nextSessionId;
     if (Array.isArray(nextHistory)) assistantState.history = nextHistory;
     assistantState.contextSnapshot = nextContext;
+    assistantState.styleState = nextStyleState;
 
     if (options.restoreHistory !== false) restoreFitMateHistory(false);
     if (options.renderContext !== false) renderFitMateWorkspaceContext();
+    renderFitMateStylePanel();
 }
 function bindFitMateSharedStorageSync() {
     if (window.__fitmateStorageSyncBound) return;
     window.__fitmateStorageSyncBound = true;
     window.addEventListener("storage", (event) => {
         const key = String(event.key || "");
-        if (![FITMATE_SESSION_STORAGE_KEY, FITMATE_HISTORY_STORAGE_KEY, FITMATE_CONTEXT_STORAGE_KEY].includes(key)) return;
+        if (![FITMATE_SESSION_STORAGE_KEY, FITMATE_HISTORY_STORAGE_KEY, FITMATE_CONTEXT_STORAGE_KEY, FITMATE_STYLE_STORAGE_KEY].includes(key)) return;
         syncFitMateSharedStateFromStorage();
     });
 }
@@ -765,6 +915,7 @@ function hydrateFitMateState() {
     assistantState.ui = loadFitMateUiState();
     assistantState.history = loadFitMateHistory();
     assistantState.contextSnapshot = loadFitMateContextSnapshot();
+    assistantState.styleState = loadFitMateStyleState();
     assistantState.hydrated = true;
 }
 function getFitMatePageName() {
@@ -782,6 +933,42 @@ function getCurrentFitMateProduct() {
     if (isDetailPage()) return currentDetailProduct;
     if (isStudioPage()) return studioState.selectedProductPreset;
     return resolveCatalogSelectedProduct();
+}
+function getFitMateReusableStyleCandidate() {
+    const snapshot = getFitMateContextSnapshot();
+    const images = snapshot?.images && typeof snapshot.images === "object" ? snapshot.images : {};
+    const detailTryonUrl = String(images.detail_tryon_url || "").trim();
+    if (detailTryonUrl) {
+        return {
+            source_type: "detail_tryon",
+            preview_url: detailTryonUrl,
+            user_outfit_url: detailTryonUrl,
+            label: "Current detail try-on result",
+        };
+    }
+    const studioCaptureUrl = String(images.studio_capture_url || "").trim();
+    if (studioCaptureUrl) {
+        return {
+            source_type: "studio_capture",
+            preview_url: studioCaptureUrl,
+            user_outfit_url: studioCaptureUrl,
+            label: "Latest studio capture",
+        };
+    }
+    return null;
+}
+function ensureFitMateStyleSelection() {
+    if (assistantState.styleState && (assistantState.styleState.asset_id || assistantState.styleState.user_outfit_url)) {
+        return assistantState.styleState;
+    }
+    const candidate = getFitMateReusableStyleCandidate();
+    if (candidate) {
+        saveFitMateStyleState({
+            ...candidate,
+            updated_at: new Date().toISOString(),
+        });
+    }
+    return assistantState.styleState;
 }
 function ensureFitMateSessionId() {
     if (assistantState.sessionId) return assistantState.sessionId;
@@ -827,6 +1014,10 @@ function setFitMateLoading(active) {
     }
     if ($("chatTextInput")) $("chatTextInput").disabled = !!active;
     document.querySelectorAll("[data-fitmate-action]").forEach((button) => { button.disabled = !!active; });
+    document.querySelectorAll("[data-fitmate-style-action]").forEach((button) => { button.disabled = !!active; });
+    ["fitmateStyleUploadButton", "fitmateStyleUseContextButton", "fitmateStyleClearButton"].forEach((id) => {
+        if ($(id)) $(id).disabled = !!active;
+    });
 }
 function appendFitMateMessage(role, text, persist = true) {
     const container = getChatMessagesElement();
@@ -864,6 +1055,16 @@ function appendFitMateRecommendations(items, heading = "Recommended Products", p
         const card = document.createElement("a");
         card.className = "chat-recommendation-card";
         card.href = `detail.html?code=${encodeURIComponent(String(item.product_code || ""))}`;
+        card.addEventListener("click", () => {
+            void sendTelemetryEvent("fs.shop.recommendation_clicked", {
+                recommendation_name: String(item.name || "").trim(),
+                reason: String(item.reason || item.summary || "").trim(),
+            }, {
+                selectedProductCode: String(item.product_code || "").trim(),
+                page: isFitMatePage() ? "fitmate" : getCurrentPageName(),
+                sessionId: getTelemetryEventSessionId(),
+            });
+        });
 
         const imageSrc = String(item.thumbnail_url || "").trim();
         const img = document.createElement("img");
@@ -910,6 +1111,159 @@ function appendFitMateRecommendations(items, heading = "Recommended Products", p
             })).filter((item) => item.product_code),
         });
     }
+    scrollFitMateToBottom();
+}
+function buildFitMateStyleSummaryText(stylePayload) {
+    const review = stylePayload?.review && typeof stylePayload.review === "object" ? stylePayload.review : {};
+    const tpo = stylePayload?.tpo && typeof stylePayload.tpo === "object" ? stylePayload.tpo : {};
+    const primary = Array.isArray(tpo.primary) && tpo.primary.length ? tpo.primary[0] : null;
+    const minimalChange = stylePayload?.minimal_change && typeof stylePayload.minimal_change === "object" ? stylePayload.minimal_change : null;
+    const lines = [];
+    if (Number.isFinite(Number(review.style_score))) lines.push(`Style score ${Number(review.style_score).toFixed(1)}/10`);
+    if (review.one_line) lines.push(String(review.one_line).trim());
+    if (primary?.label) lines.push(`Best fit: ${String(primary.label).trim()}`);
+    if (minimalChange?.name) lines.push(`Minimal change: ${String(minimalChange.name).trim()}`);
+    else if (minimalChange?.reason) lines.push(`Minimal change: ${String(minimalChange.reason).trim()}`);
+    return lines.filter(Boolean).join("\n");
+}
+function appendFitMateStyleResult(stylePayload, persist = true) {
+    const payload = stylePayload && typeof stylePayload === "object" ? stylePayload : {};
+    if (!Object.keys(payload).length) return;
+    if (!isFitMatePage()) {
+        const summary = buildFitMateStyleSummaryText(payload);
+        if (summary) appendFitMateMessage("assistant", summary, false);
+        if (persist) recordFitMateEntry({ type: "style_result", payload });
+        return;
+    }
+
+    const container = getChatMessagesElement();
+    if (!container) return;
+
+    const review = payload.review && typeof payload.review === "object" ? payload.review : {};
+    const tpo = payload.tpo && typeof payload.tpo === "object" ? payload.tpo : {};
+    const minimalChange = payload.minimal_change && typeof payload.minimal_change === "object" ? payload.minimal_change : null;
+
+    const block = document.createElement("div");
+    block.className = "chat-message is-assistant";
+
+    const bubble = document.createElement("div");
+    bubble.className = "chat-bubble chat-style-review";
+
+    const title = document.createElement("strong");
+    title.className = "chat-style-review-title";
+    title.textContent = "Style / TPO Review";
+    bubble.appendChild(title);
+
+    const score = Number(review.style_score);
+    if (Number.isFinite(score)) {
+        const scoreLine = document.createElement("p");
+        scoreLine.className = "chat-style-review-line";
+        scoreLine.textContent = `Style score ${score.toFixed(1)}/10`;
+        bubble.appendChild(scoreLine);
+    }
+    if (review.one_line) {
+        const summary = document.createElement("p");
+        summary.className = "chat-style-review-summary";
+        summary.textContent = String(review.one_line).trim();
+        bubble.appendChild(summary);
+    }
+
+    const bucketMap = [
+        { key: "primary", label: "Best fit" },
+        { key: "secondary", label: "Also works" },
+        { key: "avoid", label: "Less ideal" },
+    ];
+    bucketMap.forEach(({ key, label }) => {
+        const items = Array.isArray(tpo[key]) ? tpo[key].filter(Boolean) : [];
+        if (!items.length) return;
+        const section = document.createElement("div");
+        section.className = "chat-style-review-section";
+        const heading = document.createElement("span");
+        heading.className = "chat-style-review-section-label";
+        heading.textContent = label;
+        section.appendChild(heading);
+        items.slice(0, 2).forEach((item) => {
+            const line = document.createElement("p");
+            line.className = "chat-style-review-line";
+            line.textContent = `${String(item.label || "").trim()}: ${String(item.reason || "").trim()}`;
+            section.appendChild(line);
+        });
+        bubble.appendChild(section);
+    });
+
+    const strengths = Array.isArray(review.strengths) ? review.strengths.filter(Boolean).slice(0, 2) : [];
+    if (strengths.length) {
+        const section = document.createElement("div");
+        section.className = "chat-style-review-section";
+        const heading = document.createElement("span");
+        heading.className = "chat-style-review-section-label";
+        heading.textContent = "Strengths";
+        section.appendChild(heading);
+        strengths.forEach((item) => {
+            const line = document.createElement("p");
+            line.className = "chat-style-review-line";
+            line.textContent = String(item).trim();
+            section.appendChild(line);
+        });
+        bubble.appendChild(section);
+    }
+
+    const cautions = Array.isArray(review.cautions) ? review.cautions.filter(Boolean).slice(0, 2) : [];
+    if (cautions.length) {
+        const section = document.createElement("div");
+        section.className = "chat-style-review-section";
+        const heading = document.createElement("span");
+        heading.className = "chat-style-review-section-label";
+        heading.textContent = "Cautions";
+        section.appendChild(heading);
+        cautions.forEach((item) => {
+            const line = document.createElement("p");
+            line.className = "chat-style-review-line";
+            line.textContent = String(item).trim();
+            section.appendChild(line);
+        });
+        bubble.appendChild(section);
+    }
+
+    if (minimalChange) {
+        const section = document.createElement("div");
+        section.className = "chat-style-review-section";
+        const heading = document.createElement("span");
+        heading.className = "chat-style-review-section-label";
+        heading.textContent = "Minimal change";
+        section.appendChild(heading);
+
+        const reasonLine = document.createElement("p");
+        reasonLine.className = "chat-style-review-line";
+        reasonLine.textContent = String(minimalChange.reason || "").trim() || "One targeted item can improve the balance.";
+        section.appendChild(reasonLine);
+
+        if (minimalChange.product_code) {
+            const card = document.createElement("a");
+            card.className = "chat-style-product-card";
+            card.href = `detail.html?code=${encodeURIComponent(String(minimalChange.product_code || ""))}`;
+
+            const img = document.createElement("img");
+            img.alt = String(minimalChange.name || minimalChange.product_code || "Product");
+            img.src = String(minimalChange.thumbnail_url || "").trim() || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='78'%3E%3Crect width='64' height='78' fill='%23f3f3f3'/%3E%3C/svg%3E";
+            card.appendChild(img);
+
+            const copy = document.createElement("div");
+            copy.className = "chat-style-product-copy";
+            copy.innerHTML = `
+                <strong>${escapeHtml(String(minimalChange.name || minimalChange.product_code || "Product"))}</strong>
+                <span>${escapeHtml(String(minimalChange.product_code || ""))}</span>
+                <p>${escapeHtml(String(minimalChange.summary || minimalChange.expected_effect || "").trim())}</p>
+            `;
+            card.appendChild(copy);
+            section.appendChild(card);
+        }
+        bubble.appendChild(section);
+    }
+
+    block.appendChild(bubble);
+    container.appendChild(block);
+    if (persist) recordFitMateEntry({ type: "style_result", payload });
     scrollFitMateToBottom();
 }
 function resolveCatalogSelectedProduct() {
@@ -986,6 +1340,166 @@ function buildFitMateRecommendPayload(mode = "single") {
         context: buildFitMateContext(),
     };
 }
+function buildFitMateOrchestratePayload(message) {
+    const selectedProduct = getCurrentFitMateProduct();
+    return {
+        message: String(message || "").trim(),
+        session_id: ensureFitMateSessionId(),
+        page: getFitMatePageName(),
+        selected_product_code: selectedProduct?.code || "",
+        context: buildFitMateContext(),
+        top_k: 3,
+    };
+}
+function getFitMateSelectedStyleSource() {
+    const current = assistantState.styleState && typeof assistantState.styleState === "object" ? assistantState.styleState : null;
+    if (current && (current.asset_id || current.user_outfit_url)) return current;
+    return ensureFitMateStyleSelection();
+}
+function buildFitMateStylePayload(message) {
+    const selectedProduct = getCurrentFitMateProduct();
+    const selectedStyle = getFitMateSelectedStyleSource();
+    const images = {};
+    if (selectedStyle?.asset_id) images.user_outfit_asset_id = String(selectedStyle.asset_id).trim();
+    if (!images.user_outfit_asset_id && selectedStyle?.user_outfit_url) images.user_outfit_url = String(selectedStyle.user_outfit_url).trim();
+    if (selectedProduct?.reference_image_url) images.product_url = String(selectedProduct.reference_image_url).trim();
+
+    return {
+        message: String(message || "").trim(),
+        session_id: ensureFitMateSessionId(),
+        page: getFitMatePageName(),
+        selected_product_code: selectedProduct?.code || "",
+        context: buildFitMateContext(),
+        images,
+    };
+}
+function renderFitMateStylePanel() {
+    const previewImage = $("fitmateStylePreviewImage");
+    const previewEmpty = $("fitmateStylePreviewEmpty");
+    const previewMeta = $("fitmateStylePreviewMeta");
+    const previewHint = $("fitmateStylePreviewHint");
+    const useContextButton = $("fitmateStyleUseContextButton");
+    const selectedStyle = getFitMateSelectedStyleSource();
+    const reusable = getFitMateReusableStyleCandidate();
+
+    if (!previewImage || !previewEmpty || !previewMeta || !previewHint) return;
+
+    if (useContextButton) {
+        useContextButton.disabled = !reusable;
+        useContextButton.textContent = reusable ? `Use ${reusable.label}` : "Use Current Result";
+    }
+
+    if (!selectedStyle) {
+        previewImage.hidden = true;
+        previewImage.removeAttribute("src");
+        previewEmpty.hidden = false;
+        previewMeta.textContent = "No image selected";
+        previewHint.textContent = reusable
+            ? `You can review ${reusable.label.toLowerCase()} or upload a separate outfit photo.`
+            : "Upload an outfit image or move from Detail / Studio after generating a result.";
+        return;
+    }
+
+    previewImage.hidden = false;
+    previewImage.src = String(selectedStyle.preview_url || "").trim();
+    previewEmpty.hidden = true;
+    previewMeta.textContent = String(selectedStyle.label || "Selected review image").trim();
+    previewHint.textContent = selectedStyle.asset_id
+        ? "Uploaded image ready for style and TPO review."
+        : "Current page result is selected for review.";
+}
+async function uploadFitMateStyleImage(file) {
+    if (!file) return null;
+    void sendTelemetryEvent("fs.fit.style_upload_requested", {
+        filename: String(file.name || "style-image").trim(),
+        mime_type: String(file.type || "").trim(),
+        byte_size: Number(file.size) || 0,
+    }, {
+        sessionId: getTelemetryEventSessionId(),
+        page: isFitMatePage() ? "fitmate" : getCurrentPageName(),
+    });
+    const form = new FormData();
+    form.append("image", file, file.name || "style-image");
+    form.append("session_id", getTelemetryEventSessionId());
+    form.append("source_page", isFitMatePage() ? "fitmate" : getCurrentPageName());
+    form.append("selected_product_code", getCurrentSelectedProductCode());
+    form.append("anonymous_id", getTelemetryAnonymousId());
+    form.append("locale", String(navigator.language || "ko-KR").trim());
+    form.append("language", String(String(navigator.language || "").split("-")[0] || "unknown").trim().toLowerCase());
+    const response = await fetch(apiUrl("assistant", "/v1/assistant/uploads/style-image"), {
+        method: "POST",
+        body: form,
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok || !body?.ok || !body?.data?.asset_id) {
+        throw new Error(body?.error?.message || `HTTP ${response.status}`);
+    }
+    const uploadedState = {
+        source_type: "upload",
+        asset_id: String(body.data.asset_id).trim(),
+        preview_url: String(body.data.image_url || "").trim(),
+        user_outfit_url: "",
+        label: file.name || "Uploaded outfit image",
+        width: Number(body.data.width) || 0,
+        height: Number(body.data.height) || 0,
+        updated_at: new Date().toISOString(),
+    };
+    saveFitMateStyleState(uploadedState);
+    renderFitMateStylePanel();
+    return uploadedState;
+}
+function selectFitMateReusableImage() {
+    const reusable = getFitMateReusableStyleCandidate();
+    if (!reusable) return null;
+    const nextState = {
+        ...reusable,
+        updated_at: new Date().toISOString(),
+    };
+    saveFitMateStyleState(nextState);
+    renderFitMateStylePanel();
+    return nextState;
+}
+function clearFitMateStyleSelection() {
+    saveFitMateStyleState(null);
+    renderFitMateStylePanel();
+}
+function appendFitMateStyleSummary(stylePayload) {
+    if (!stylePayload || typeof stylePayload !== "object") return;
+    const normalized = stylePayload.review && typeof stylePayload.review === "object" ? stylePayload : { review: stylePayload };
+    const lines = [];
+    const review = normalized.review && typeof normalized.review === "object" ? normalized.review : {};
+    const score = Number(review.style_score);
+    if (Number.isFinite(score)) lines.push(`Style score ${score.toFixed(1)}/10`);
+    if (review.one_line) lines.push(String(review.one_line).trim());
+    const strengths = Array.isArray(review.strengths) ? review.strengths.filter(Boolean).slice(0, 2) : [];
+    if (strengths.length) lines.push(`Strengths: ${strengths.join(", ")}`);
+    const cautions = Array.isArray(review.cautions) ? review.cautions.filter(Boolean).slice(0, 2) : [];
+    if (cautions.length) lines.push(`Cautions: ${cautions.join(", ")}`);
+    if (!lines.length) return;
+    appendFitMateMessage("assistant", lines.join("\n"));
+}
+function renderFitMateOrchestrateData(data, meta) {
+    const payload = data && typeof data === "object" ? data : {};
+    const intent = String(payload.intent || meta?.intent || "chat").trim().toLowerCase();
+    const reply = String(payload.reply || "").trim();
+    if (payload.session_id) assistantState.sessionId = String(payload.session_id).trim();
+    if (reply) appendFitMateMessage("assistant", reply);
+    if (payload.style && (intent === "style" || intent === "hybrid")) appendFitMateStyleSummary(payload.style);
+    if (Array.isArray(payload.recommendations) && payload.recommendations.length) {
+        const heading = intent === "hybrid" ? "Hybrid Recommendations" : "Recommended Products";
+        appendFitMateRecommendations(payload.recommendations, heading);
+    }
+    const source = String(meta?.source || "llm").trim();
+    const tone = source === "fallback" ? "error" : "ok";
+    const statusMessage = intent === "recommend"
+        ? "Context-aware recommendations loaded."
+        : intent === "hybrid"
+            ? "Hybrid analysis complete."
+            : intent === "style"
+                ? "Style analysis complete."
+                : "FitMate reply ready.";
+    setChatStatus(source === "fallback" ? "Fallback reply used." : statusMessage, tone);
+}
 async function sendFitMateChatMessage(message) {
     const trimmed = String(message || "").trim();
     if (!trimmed || assistantState.loading) return;
@@ -995,19 +1509,24 @@ async function sendFitMateChatMessage(message) {
     setChatStatus("FitMate is thinking...");
 
     try {
-        const response = await fetch(apiUrl("assistant", "/v1/assistant/chat"), {
+        const route = isFitMatePage() ? "/v1/assistant/orchestrate" : "/v1/assistant/chat";
+        const response = await fetch(apiUrl("assistant", route), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(buildFitMateChatPayload(trimmed)),
+            body: JSON.stringify(isFitMatePage() ? buildFitMateOrchestratePayload(trimmed) : buildFitMateChatPayload(trimmed)),
         });
         const body = await response.json().catch(() => ({}));
-        if (!response.ok || !body?.ok || !body?.data?.reply) {
+        if (!response.ok || !body?.ok || !body?.data) {
             throw new Error(body?.error?.message || `HTTP ${response.status}`);
         }
         ensureFitMateSessionId();
-        if (body?.data?.session_id) assistantState.sessionId = String(body.data.session_id).trim();
-        appendFitMateMessage("assistant", body.data.reply);
-        setChatStatus(body?.meta?.source === "fallback" ? "Fallback reply used." : "FitMate reply ready.", body?.meta?.source === "fallback" ? "error" : "ok");
+        if (isFitMatePage()) {
+            renderFitMateOrchestrateData(body.data, body.meta);
+        } else {
+            if (body?.data?.session_id) assistantState.sessionId = String(body.data.session_id).trim();
+            appendFitMateMessage("assistant", body.data.reply);
+            setChatStatus(body?.meta?.source === "fallback" ? "Fallback reply used." : "FitMate reply ready.", body?.meta?.source === "fallback" ? "error" : "ok");
+        }
     } catch (error) {
         appendFitMateMessage("assistant", "현재 FitMate 응답이 지연되고 있습니다. 상품명이나 상품 코드를 검색해보세요.");
         setChatStatus(`Chat failed: ${error.message || error}`, "error");
@@ -1043,6 +1562,44 @@ async function requestFitMateRecommendations(mode = "single", heading = "Recomme
     } catch (error) {
         appendFitMateMessage("assistant", "현재 AI 추천이 지연되고 있어 추천을 불러오지 못했습니다.");
         setChatStatus(`Recommendation failed: ${error.message || error}`, "error");
+    } finally {
+        setFitMateLoading(false);
+    }
+}
+async function sendFitMateStyleReview(message) {
+    const trimmed = String(message || "").trim();
+    if (!trimmed || assistantState.loading) return;
+    if (!isFitMatePage()) {
+        openFitMateWorkspace();
+        return;
+    }
+
+    const selectedStyle = getFitMateSelectedStyleSource();
+    if (!selectedStyle || (!selectedStyle.asset_id && !selectedStyle.user_outfit_url)) {
+        setChatStatus("Select an outfit image or reuse the current page result first.", "error");
+        return;
+    }
+
+    appendFitMateMessage("user", trimmed);
+    setFitMateLoading(true);
+    setChatStatus("Reviewing the selected look...");
+
+    try {
+        const response = await fetch(apiUrl("assistant", "/v1/assistant/style"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(buildFitMateStylePayload(trimmed)),
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok || !body?.ok || !body?.data) {
+            throw new Error(body?.error?.message || `HTTP ${response.status}`);
+        }
+        if (body?.meta?.session_id) assistantState.sessionId = String(body.meta.session_id).trim();
+        appendFitMateStyleResult(body.data);
+        setChatStatus(body?.meta?.source === "fallback" ? "Fallback image review loaded." : "Style review complete.", body?.meta?.source === "fallback" ? "error" : "ok");
+    } catch (error) {
+        appendFitMateMessage("assistant", "Image review is temporarily unavailable. Please try again after checking your upload or result URL.");
+        setChatStatus(`Style review failed: ${error.message || error}`, "error");
     } finally {
         setFitMateLoading(false);
     }
@@ -1095,12 +1652,17 @@ function renderFitMateWorkspaceContext() {
         catalogMeta.textContent = query ? `${category} | ${query}` : category;
     }
     if (sessionText) sessionText.textContent = ensureFitMateSessionId();
+    renderFitMateStylePanel();
 }
 function bindFitMatePageChrome() {
     if (!isFitMatePage()) return;
     const reset = $("fitmateResetButton");
     const askButton = $("fitmateAskProductButton");
     const recommendButton = $("fitmateRecommendButton");
+    const uploadButton = $("fitmateStyleUploadButton");
+    const styleFile = $("fitmateStyleFile");
+    const useContextButton = $("fitmateStyleUseContextButton");
+    const clearStyleButton = $("fitmateStyleClearButton");
 
     if (reset && !reset.dataset.bound) {
         reset.dataset.bound = "1";
@@ -1122,11 +1684,64 @@ function bindFitMatePageChrome() {
             void requestFitMateRecommendations("outfit", "Workspace Recommendations");
         });
     }
+    if (uploadButton && styleFile && !uploadButton.dataset.bound) {
+        uploadButton.dataset.bound = "1";
+        uploadButton.addEventListener("click", () => styleFile.click());
+    }
+    if (styleFile && !styleFile.dataset.bound) {
+        styleFile.dataset.bound = "1";
+        styleFile.addEventListener("change", async () => {
+            const file = styleFile.files?.[0];
+            if (!file) return;
+            try {
+                setChatStatus("Uploading image for review...");
+                await uploadFitMateStyleImage(file);
+                setChatStatus("Image ready for review.", "ok");
+            } catch (error) {
+                setChatStatus(`Upload failed: ${error.message || error}`, "error");
+            } finally {
+                styleFile.value = "";
+            }
+        });
+    }
+    if (useContextButton && !useContextButton.dataset.bound) {
+        useContextButton.dataset.bound = "1";
+        useContextButton.addEventListener("click", () => {
+            const selected = selectFitMateReusableImage();
+            if (!selected) {
+                setChatStatus("No reusable image is available from the current page yet.", "error");
+                return;
+            }
+            setChatStatus(`${selected.label} selected for review.`, "ok");
+        });
+    }
+    if (clearStyleButton && !clearStyleButton.dataset.bound) {
+        clearStyleButton.dataset.bound = "1";
+        clearStyleButton.addEventListener("click", () => {
+            clearFitMateStyleSelection();
+            setChatStatus("Selected review image cleared.", "ok");
+        });
+    }
+    document.querySelectorAll("[data-fitmate-style-action]").forEach((button) => {
+        if (button.dataset.bound) return;
+        button.dataset.bound = "1";
+        button.addEventListener("click", () => {
+            const action = String(button.getAttribute("data-fitmate-style-action") || "").trim();
+            if (action === "tpo") {
+                void sendFitMateStyleReview("이 룩이 어떤 TPO에 가장 잘 맞는지 한국어로 설명해줘.");
+                return;
+            }
+            if (action === "minimal-change") {
+                void sendFitMateStyleReview("이 룩을 한국어로 리뷰하고 우리 상품 중 최소 수정으로 가장 효과적인 아이템 1개를 추천해줘.");
+            }
+        });
+    });
+    ensureFitMateStyleSelection();
+    renderFitMateStylePanel();
 }
 function bindCatalogFitMate() {
     const sendButton = $("chatSendButton");
     const textInput = $("chatTextInput");
-    const chatFile = $("chatFile");
 
     if (!sendButton || !textInput) return;
 
@@ -1162,15 +1777,6 @@ function bindCatalogFitMate() {
             }
         });
     });
-    if (chatFile && !chatFile.dataset.bound) {
-        chatFile.dataset.bound = "1";
-        chatFile.addEventListener("change", () => {
-            if (!chatFile.files?.length) return;
-            openChatbotWindow();
-            appendFitMateMessage("assistant", "Image-based style review will be connected after the catalog assistant flow is stabilized.");
-            chatFile.value = "";
-        });
-    }
     if (!assistantState.history.length) {
         assistantState.history = [{ type: "message", role: "assistant", text: FITMATE_DEFAULT_GREETING }];
         saveFitMateHistory();
@@ -1834,6 +2440,10 @@ async function runDetailFitStep() {
             background_filename: detailTryOnState.selectedBackground,
             original_width: detailTryOnState.originalImageDimensions?.width || 0,
             original_height: detailTryOnState.originalImageDimensions?.height || 0,
+            session_id: getTelemetryEventSessionId(),
+            anonymous_id: getTelemetryAnonymousId(),
+            locale: String(navigator.language || "ko-KR").trim(),
+            language: String(String(navigator.language || "").split("-")[0] || "unknown").trim().toLowerCase(),
         }),
     });
     const body = await response.json().catch(() => ({}));
@@ -1842,6 +2452,7 @@ async function runDetailFitStep() {
     detailTryOnState.finalOutputUrl = String(body.result_url || "").trim();
     detailTryOnState.finalImageSrc = detailTryOnState.finalOutputUrl;
     renderDetailOutput(detailTryOnState.finalOutputUrl, "Virtual fitting result");
+    refreshFitMateContextFromCurrentPage();
 }
 async function runDetailQwenStep() {
     if (!detailTryOnState.step2ResultFile) throw new Error("Fitting result is missing.");
@@ -1855,6 +2466,11 @@ async function runDetailQwenStep() {
             result_file: detailTryOnState.step2ResultFile,
             azimuth,
             elevation,
+            session_id: getTelemetryEventSessionId(),
+            product_code: currentDetailProduct?.code || "",
+            anonymous_id: getTelemetryAnonymousId(),
+            locale: String(navigator.language || "ko-KR").trim(),
+            language: String(String(navigator.language || "").split("-")[0] || "unknown").trim().toLowerCase(),
         }),
     });
     const body = await response.json().catch(() => ({}));
@@ -1862,6 +2478,7 @@ async function runDetailQwenStep() {
     detailTryOnState.finalImageSrc = String(body.image || "").trim();
     detailTryOnState.finalOutputUrl = String(body.output_url || detailTryOnState.finalOutputUrl || "").trim();
     renderDetailOutput(detailTryOnState.finalImageSrc, "AI try-on result");
+    refreshFitMateContextFromCurrentPage();
 }
 async function runDetailTryOnPipeline() {
     if (!isDetailPage()) return;
@@ -2076,6 +2693,7 @@ function renderCaptureGallery(items) {
     if (!grid) return;
     const list = Array.isArray(items) ? items : [];
     studioState.captureItems = list;
+    refreshFitMateContextFromCurrentPage();
     if (!list.length) {
         grid.innerHTML = "";
         if (empty) empty.hidden = false;
@@ -2614,6 +3232,8 @@ async function initializeStudioPage() {
 async function initializePage() {
     migrateLegacyFitMateSharedState();
     hydrateFitMateState();
+    getTelemetrySessionId();
+    getTelemetryAnonymousId();
     bindFitMateSharedStorageSync();
     if (!isFitMatePage()) {
         mountFitMateWidget();
@@ -2627,6 +3247,14 @@ async function initializePage() {
     await initializeStudioPage();
     bindCatalogFitMate();
     if (!isFitMatePage()) applyFitMateWindowState();
+    if (!telemetryState.pageViewed) {
+        telemetryState.pageViewed = true;
+        void sendTelemetryEvent("fs.shop.page_viewed", {
+            source_url: getCurrentPageRelativeUrl(),
+        }, {
+            sessionId: getTelemetryEventSessionId(),
+        });
+    }
 }
 window.addEventListener("load", () => { void initializePage(); });
 window.addEventListener("beforeunload", () => {

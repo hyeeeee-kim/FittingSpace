@@ -1,0 +1,24 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "python",
+    "EVENT_HUB_CONNECTION_STRING": "",
+    "EVENT_HUB_NAME": "fs-telemetry",
+    "SQL_BACKEND": "sqlite",
+    "SQLITE_DB_PATH": ".data/telemetry.db",
+    "SQL_CONNECTION_STRING": "",
+    "OPS_ALERT_WEBHOOK_URL": "",
+    "OPS_TIMEZONE": "Asia/Seoul",
+    "RAW_EVENT_RETENTION_DAYS": "30",
+    "EVENT_LOGS_TRIGGER_PATH": "fitting-logs/poc/{date}/{name}",
+    "STYLE_UPLOADS_TRIGGER_PATH": "aibody-artifacts/assistant/style_uploads/{name}",
+    "TRYON_CATVTON_TRIGGER_PATH": "catvtonoutput/{name}",
+    "TRYON_QWEN_TRIGGER_PATH": "qwenoutput/{name}",
+    "DEFAULT_LOCALE": "ko-KR",
+    "LATENCY_ALERT_THRESHOLD_MS": "3000",
+    "ERROR_RATE_ALERT_THRESHOLD": "10.0",
+    "STYLE_SCORE_ALERT_THRESHOLD": "5.0",
+    "STYLE_SCORE_MIN_SAMPLES": "20"
+  }
+}

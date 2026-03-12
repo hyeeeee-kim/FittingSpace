@@ -1,0 +1,4 @@
+alert_id,alert_type,window_end_utc,severity,message,sent_at_utc,status
+8abcb4a597075efbada29d84abfc6897,style_score_low,2026-03-09T00:44:00Z,medium,Average style score dropped to 4.76 across 22 samples over the last 5 minutes (threshold 5.0).,2026-03-09T00:44:18Z,sent
+36a412ef1a1f5c568c2c96fbae922453,latency_high,2026-03-09T01:19:00Z,high,Average latency reached 2260.4 ms over the last 5 minutes (threshold 2200.0 ms).,2026-03-09T01:19:12Z,sent
+671626df038359dca37131475b034523,error_rate_high,2026-03-09T01:21:00Z,high,Error rate reached 14.3% over the last 5 minutes (threshold 13.0%).,2026-03-09T01:21:15Z,sent

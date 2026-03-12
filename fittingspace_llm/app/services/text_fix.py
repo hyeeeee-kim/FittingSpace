@@ -69,38 +69,46 @@ def normalize_style_response(resp: dict[str, Any]) -> dict[str, Any]:
     if isinstance(one_line, str):
         normalized["one_line"] = maybe_fix_korean_mojibake(one_line)
 
-    reasons = normalized.get("reasons")
-    if isinstance(reasons, list):
-        normalized["reasons"] = [
+    strengths = normalized.get("strengths")
+    if isinstance(strengths, list):
+        normalized["strengths"] = [
             maybe_fix_korean_mojibake(item) if isinstance(item, str) else item
-            for item in reasons
+            for item in strengths
         ]
 
-    tips = normalized.get("tips")
-    if isinstance(tips, list):
-        normalized["tips"] = [
-            maybe_fix_korean_mojibake(item) if isinstance(item, str) else item for item in tips
+    cautions = normalized.get("cautions")
+    if isinstance(cautions, list):
+        normalized["cautions"] = [
+            maybe_fix_korean_mojibake(item) if isinstance(item, str) else item for item in cautions
         ]
 
-    recommendations = normalized.get("recommendations")
-    if isinstance(recommendations, list):
-        normalized_recommendations: list[Any] = []
-        for recommendation in recommendations:
-            if not isinstance(recommendation, dict):
-                normalized_recommendations.append(recommendation)
+    tpo = normalized.get("tpo")
+    if isinstance(tpo, dict):
+        tpo_copy = dict(tpo)
+        for bucket_name in ("primary", "secondary", "avoid"):
+            bucket = tpo_copy.get(bucket_name)
+            if not isinstance(bucket, list):
                 continue
+            normalized_bucket: list[Any] = []
+            for item in bucket:
+                if not isinstance(item, dict):
+                    normalized_bucket.append(item)
+                    continue
+                item_copy = dict(item)
+                reason = item_copy.get("reason")
+                if isinstance(reason, str):
+                    item_copy["reason"] = maybe_fix_korean_mojibake(reason)
+                normalized_bucket.append(item_copy)
+            tpo_copy[bucket_name] = normalized_bucket
+        normalized["tpo"] = tpo_copy
 
-            recommendation_copy = dict(recommendation)
-            item = recommendation_copy.get("item")
-            why = recommendation_copy.get("why")
-
-            if isinstance(item, str):
-                recommendation_copy["item"] = maybe_fix_korean_mojibake(item)
-            if isinstance(why, str):
-                recommendation_copy["why"] = maybe_fix_korean_mojibake(why)
-
-            normalized_recommendations.append(recommendation_copy)
-
-        normalized["recommendations"] = normalized_recommendations
+    minimal_change = normalized.get("minimal_change")
+    if isinstance(minimal_change, dict):
+        minimal_change_copy = dict(minimal_change)
+        for key in ("reason", "expected_effect"):
+            value = minimal_change_copy.get(key)
+            if isinstance(value, str):
+                minimal_change_copy[key] = maybe_fix_korean_mojibake(value)
+        normalized["minimal_change"] = minimal_change_copy
 
     return normalized

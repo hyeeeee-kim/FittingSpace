@@ -114,6 +114,7 @@ class PhotoTryOnService:
         background_filename: str,
         original_width: int,
         original_height: int,
+        metadata: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         self._require_blob_enabled()
         if not seg_filename:
@@ -160,13 +161,21 @@ class PhotoTryOnService:
             background_filename=background_filename,
             original_width=original_width,
             original_height=original_height,
+            metadata=metadata,
         )
         return {
             "result_file": composite_filename,
             "result_url": f"/v1/photo/results/catvton/{composite_filename}",
         }
 
-    def run_qwen(self, *, result_file: str, azimuth: float, elevation: float) -> dict[str, Any]:
+    def run_qwen(
+        self,
+        *,
+        result_file: str,
+        azimuth: float,
+        elevation: float,
+        metadata: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
         self._require_blob_enabled()
         if not result_file:
             raise PhotoTryOnError("result_file is required.")
@@ -181,7 +190,13 @@ class PhotoTryOnService:
         output_filename = f"{Path(self._filename_from_result(result_file)).stem}_3d.png"
         qwen_container = self._require_container(self.settings.photo_qwen_output_container, "Qwen output container")
         output_bytes = output_path.read_bytes()
-        self.upload_blob_bytes(qwen_container, output_filename, output_bytes, content_type="image/png")
+        self.upload_blob_bytes(
+            qwen_container,
+            output_filename,
+            output_bytes,
+            content_type="image/png",
+            metadata=metadata,
+        )
         image_b64 = base64.b64encode(output_bytes).decode("ascii")
         return {
             "output_file": output_filename,
@@ -199,14 +214,27 @@ class PhotoTryOnService:
         content_type = getattr(getattr(properties, "content_settings", None), "content_type", None) or self._guess_content_type(blob_name)
         return payload, content_type
 
-    def upload_blob_bytes(self, container: str, blob_name: str, data: bytes, *, content_type: str) -> None:
+    def upload_blob_bytes(
+        self,
+        container: str,
+        blob_name: str,
+        data: bytes,
+        *,
+        content_type: str,
+        metadata: dict[str, str] | None = None,
+    ) -> None:
         try:
-            self._container(container).upload_blob(
-                name=self._safe_blob_name(blob_name),
-                data=data,
-                overwrite=True,
-                content_settings=ContentSettings(content_type=content_type or "application/octet-stream"),
-            )
+            kwargs: dict[str, Any] = {
+                "name": self._safe_blob_name(blob_name),
+                "data": data,
+                "overwrite": True,
+                "content_settings": ContentSettings(
+                    content_type=content_type or "application/octet-stream"
+                ),
+            }
+            if metadata:
+                kwargs["metadata"] = metadata
+            self._container(container).upload_blob(**kwargs)
         except Exception as exc:  # noqa: BLE001
             raise PhotoTryOnError(f"Blob upload failed: {exc}") from exc
 
@@ -233,6 +261,7 @@ class PhotoTryOnService:
         background_filename: str,
         original_width: int,
         original_height: int,
+        metadata: dict[str, str] | None = None,
     ) -> str:
         catvton_bytes, _ = self.get_catvton_result(result_filename)
         background_bytes, _ = self.get_background_image(background_filename)
@@ -262,7 +291,13 @@ class PhotoTryOnService:
             raise PhotoTryOnError("Failed to encode composite image.")
         output_filename = f"{Path(result_filename).stem}_bg.png"
         catvton_container = self._require_container(self.settings.photo_catvton_output_container, "CatVTON output container")
-        self.upload_blob_bytes(catvton_container, output_filename, buffer.tobytes(), content_type="image/png")
+        self.upload_blob_bytes(
+            catvton_container,
+            output_filename,
+            buffer.tobytes(),
+            content_type="image/png",
+            metadata=metadata,
+        )
         return output_filename
 
     def _generate_qwen_output(self, image_bytes: bytes, *, azimuth: float, elevation: float) -> Path:

@@ -13,7 +13,13 @@ from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.schemas.events import Language
-from app.schemas.style import StyleEvaluationPayload, StyleRecommendation, style_payload_reply_length
+from app.schemas.style import (
+    StyleEvaluationPayload,
+    StyleMinimalChange,
+    StyleTpoGroups,
+    TpoLabelReason,
+    style_payload_reply_length,
+)
 from app.services.text_fix import maybe_fix_korean_mojibake
 
 _MOCK_MODEL_NAME = "mock-v1"
@@ -30,16 +36,21 @@ _STYLE_IMAGE_LABELS = {
     "tryon": "tryon",
 }
 _STYLE_SYSTEM_PROMPT_BASE = (
-    "당신은 FittingSpace 패션 스타일리스트 AI입니다. "
-    "이미지를 바탕으로 스타일을 평가하고 개선 팁을 제시하세요. "
-    "반드시 JSON만 반환하고, 마크다운이나 설명 문장은 추가하지 마세요. "
-    "JSON 스키마는 다음과 같습니다: "
-    '{"style_score": 0~10 float, "one_line": "한국어 한 문장", '
-    '"reasons": ["..."], "tips": ["..."], '
-    '"recommendations": [{"item":"...", "why":"..."}], '
-    '"confidence": 0~1 float (optional)}. '
-    "점수는 소수점 한 자리까지 사용하고 과도하게 낙관적이지 않게 평가하세요."
+    "You are FitMate's style and TPO reviewer. "
+    "Analyze the user's look from the image and return JSON only. "
+    "Do not return markdown or prose outside JSON. "
+    "Use these fixed TPO labels only: daily, date, festival, formal, office, vacation. "
+    "Use these minimal_change.action values only: replace_upper, replace_bottom, replace_with_overall. "
+    "Return JSON in this schema: "
+    '{"style_score": 0~10 float, '
+    '"one_line": "short summary", '
+    '"strengths": ["..."], '
+    '"cautions": ["..."], '
+    '"tpo": {"primary":[{"label":"office","reason":"..."}], "secondary":[...], "avoid":[...]}, '
+    '"minimal_change": {"action":"replace_upper|replace_bottom|replace_with_overall", "reason":"...", "expected_effect":"..."}, '
+    '"confidence": 0~1 float (optional)}.'
 )
+_STYLE_TPO_LABELS = ("daily", "date", "festival", "formal", "office", "vacation")
 
 
 class LLMProviderError(Exception):
@@ -87,8 +98,7 @@ def _style_system_prompt(language: Language) -> str:
     if language == Language.ko:
         return (
             _STYLE_SYSTEM_PROMPT_BASE
-            + " 사용자 입력이 한국어이므로 기본 응답도 한국어로 작성하세요. "
-            + "사용자가 명시적으로 다른 언어를 요청한 경우에만 해당 언어를 사용하세요."
+            + " The user language is Korean. Write one_line, strengths, cautions, reasons, and minimal_change.reason in Korean."
         )
     return _STYLE_SYSTEM_PROMPT_BASE
 
@@ -96,19 +106,57 @@ def _style_system_prompt(language: Language) -> str:
 def _normalize_style_payload_text(payload: StyleEvaluationPayload) -> StyleEvaluationPayload:
     normalized = payload.model_dump()
     normalized["one_line"] = maybe_fix_korean_mojibake(normalized["one_line"])
-    normalized["reasons"] = [maybe_fix_korean_mojibake(item) for item in normalized["reasons"]]
-    normalized["tips"] = [maybe_fix_korean_mojibake(item) for item in normalized["tips"]]
+    normalized["strengths"] = [maybe_fix_korean_mojibake(item) for item in normalized["strengths"]]
+    normalized["cautions"] = [maybe_fix_korean_mojibake(item) for item in normalized["cautions"]]
 
-    recommendations: list[dict[str, str]] = []
-    for item in normalized["recommendations"]:
-        recommendations.append(
+    tpo_payload = normalized.get("tpo") if isinstance(normalized.get("tpo"), dict) else {}
+    for bucket_name in ("primary", "secondary", "avoid"):
+        bucket = tpo_payload.get(bucket_name)
+        if not isinstance(bucket, list):
+            continue
+        tpo_payload[bucket_name] = [
             {
-                "item": maybe_fix_korean_mojibake(item["item"]),
-                "why": maybe_fix_korean_mojibake(item["why"]),
+                "label": item.get("label"),
+                "reason": maybe_fix_korean_mojibake(str(item.get("reason") or "").strip()),
             }
-        )
-    normalized["recommendations"] = recommendations
+            for item in bucket
+            if isinstance(item, dict)
+        ]
+    normalized["tpo"] = tpo_payload
+
+    minimal_change = normalized.get("minimal_change") if isinstance(normalized.get("minimal_change"), dict) else {}
+    for key in ("reason", "expected_effect"):
+        minimal_change[key] = maybe_fix_korean_mojibake(str(minimal_change.get(key) or "").strip())
+    normalized["minimal_change"] = minimal_change
     return StyleEvaluationPayload.model_validate(normalized)
+
+
+def _pick_primary_tpo(occasion: str) -> str:
+    normalized = str(occasion or "").strip().lower()
+    if normalized in _STYLE_TPO_LABELS:
+        return normalized
+    return "daily"
+
+
+def _pick_secondary_tpo(primary: str) -> str:
+    if primary == "office":
+        return "formal"
+    if primary == "vacation":
+        return "daily"
+    if primary == "festival":
+        return "date"
+    return "date" if primary != "date" else "daily"
+
+
+def _pick_minimal_change_action(category: str) -> str:
+    normalized = str(category or "").strip().lower()
+    if normalized == "upper":
+        return "replace_bottom"
+    if normalized == "bottom":
+        return "replace_upper"
+    if normalized == "overall":
+        return "replace_with_overall"
+    return "replace_upper"
 
 
 class LLMClientService:
@@ -153,6 +201,7 @@ class LLMClientService:
                 if self._settings.fallback_to_mock:
                     return await self._generate_mock_style_evaluation(
                         message=message,
+                        language=language,
                         image_urls=image_urls,
                         context=context,
                     )
@@ -160,6 +209,7 @@ class LLMClientService:
 
         return await self._generate_mock_style_evaluation(
             message=message,
+            language=language,
             image_urls=image_urls,
             context=context,
         )
@@ -190,6 +240,7 @@ class LLMClientService:
         self,
         *,
         message: str,
+        language: Language,
         image_urls: dict[str, str],
         context: dict[str, str],
     ) -> StyleGenerationResult:
@@ -197,39 +248,94 @@ class LLMClientService:
 
         image_count = len(image_urls)
         score = 7.1 + max(0, image_count - 1) * 0.45
-        occasion = context.get("occasion", "").lower()
-        season = context.get("season", "").lower()
-        if occasion == "office":
+        primary_label = _pick_primary_tpo(context.get("occasion", ""))
+        secondary_label = _pick_secondary_tpo(primary_label)
+        if primary_label == "office":
             score += 0.2
-        elif occasion == "date":
+        elif primary_label == "date":
             score += 0.3
-        if season in {"fall", "winter"}:
+        if context.get("season", "").lower() in {"fall", "winter", "\uac00\uc744", "\uaca8\uc6b8"}:
             score += 0.1
         score = round(min(10.0, max(0.0, score)), 1)
 
-        payload = StyleEvaluationPayload(
-            style_score=score,
-            one_line="전체 조합이 안정적이며 색 균형이 좋아서 실사용하기 좋은 스타일입니다.",
-            reasons=[
-                "실루엣이 과하지 않아 데일리 착장으로 활용하기 쉽습니다.",
-                "아이템 간 톤 차이가 커서 포인트가 자연스럽게 생깁니다.",
-            ],
-            tips=[
-                "신발 또는 가방에 동일 계열 포인트 컬러를 추가해 통일감을 높여보세요.",
-                "상하의 소재 대비를 조금 더 주면 체형 보정 효과가 좋아집니다.",
-            ],
-            recommendations=[
-                StyleRecommendation(
-                    item="미니멀 가죽 벨트",
-                    why="허리 라인을 정리해 전체 비율을 더 또렷하게 만들어줍니다.",
+        if language == Language.ko:
+            payload = StyleEvaluationPayload(
+                style_score=score,
+                one_line="일상에서는 안정적이고, 약간의 포인트를 더하면 상황 적합도가 더 또렷해질 룩입니다.",
+                strengths=[
+                    "실루엣이 깔끔해서 전반적으로 단정하게 보입니다.",
+                    "색 조합이 안정적이라 무난하게 활용하기 좋습니다.",
+                ],
+                cautions=[
+                    "격식을 더 요구하는 자리에서는 포인트가 조금 약할 수 있습니다.",
+                    "행사성 있는 분위기에는 다소 편안하게 느껴질 수 있습니다.",
+                ],
+                tpo=StyleTpoGroups(
+                    primary=[
+                        TpoLabelReason(
+                            label=primary_label,
+                            reason="전체 스타일이 실용적이고 부담 없이 입기 좋은 방향으로 정리되어 있습니다.",
+                        )
+                    ],
+                    secondary=[
+                        TpoLabelReason(
+                            label=secondary_label,
+                            reason="조금 더 정돈된 연출을 더하면 이 상황에도 자연스럽게 맞출 수 있습니다.",
+                        )
+                    ],
+                    avoid=[
+                        TpoLabelReason(
+                            label="festival",
+                            reason="포인트 요소가 강하지 않아 존재감이 필요한 자리에는 다소 약할 수 있습니다.",
+                        )
+                    ],
                 ),
-                StyleRecommendation(
-                    item="톤온톤 아우터",
-                    why="현재 팔레트를 유지하면서 계절감과 완성도를 동시에 높일 수 있습니다.",
+                minimal_change=StyleMinimalChange(
+                    action=_pick_minimal_change_action(context.get("category", "")),
+                    reason="핵심 아이템 한 가지만 바꿔도 전체 인상을 더 또렷하게 정리할 수 있습니다.",
+                    expected_effect="formal_balance" if primary_label in {"office", "formal"} else "styling_focus",
                 ),
-            ],
-            confidence=round(min(0.95, 0.72 + (image_count - 1) * 0.08), 2),
-        )
+                confidence=round(min(0.95, 0.72 + (image_count - 1) * 0.08), 2),
+            )
+        else:
+            payload = StyleEvaluationPayload(
+                style_score=score,
+                one_line="The look is balanced for regular wear and can be sharpened for a clearer occasion fit.",
+                strengths=[
+                    "The silhouette reads clean and wearable.",
+                    "The overall color balance feels stable.",
+                ],
+                cautions=[
+                    "The look needs a stronger focal point for high-formality situations.",
+                    "It may feel too relaxed for event-heavy settings.",
+                ],
+                tpo=StyleTpoGroups(
+                    primary=[
+                        TpoLabelReason(
+                            label=primary_label,
+                            reason="The overall styling feels practical and easy to wear in that setting.",
+                        )
+                    ],
+                    secondary=[
+                        TpoLabelReason(
+                            label=secondary_label,
+                            reason="A slightly more polished presentation would still fit this occasion.",
+                        )
+                    ],
+                    avoid=[
+                        TpoLabelReason(
+                            label="festival",
+                            reason="The current styling is not expressive enough for a statement-heavy setting.",
+                        )
+                    ],
+                ),
+                minimal_change=StyleMinimalChange(
+                    action=_pick_minimal_change_action(context.get("category", "")),
+                    reason="Changing one key garment would improve the outfit without rebuilding the full look.",
+                    expected_effect="formal_balance" if primary_label in {"office", "formal"} else "styling_focus",
+                ),
+                confidence=round(min(0.95, 0.72 + (image_count - 1) * 0.08), 2),
+            )
         payload = _normalize_style_payload_text(payload)
 
         return StyleGenerationResult(
@@ -389,10 +495,10 @@ class LLMClientService:
             {
                 "type": "text",
                 "text": (
-                    "사용자 요청을 바탕으로 스타일을 평가해주세요. "
+                    "Review the outfit image for TPO suitability and minimal-change improvement.\n"
                     f"message={message}\n"
                     f"context={context_text}\n"
-                    "반드시 지정된 JSON 스키마로만 응답하세요."
+                    "Return JSON in the requested schema only."
                 ),
             }
         ]

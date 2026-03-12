@@ -3,18 +3,22 @@ from __future__ import annotations
 import json
 import logging
 import mimetypes
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import cv2
 import numpy as np
 
 try:
     from azure.core.exceptions import ResourceExistsError, ResourceNotFoundError
-    from azure.storage.blob import BlobServiceClient, ContentSettings
+    from azure.storage.blob import BlobSasPermissions, BlobServiceClient, ContentSettings, generate_blob_sas
 except Exception:  # noqa: BLE001
     BlobServiceClient = None
+    BlobSasPermissions = None
     ContentSettings = None
+    generate_blob_sas = None
     ResourceExistsError = Exception
     ResourceNotFoundError = Exception
 
@@ -41,6 +45,8 @@ class ArtifactStore:
         self.azure_blob_container = azure_blob_container.strip() or "aibody-artifacts"
         self.azure_blob_prefix = azure_blob_prefix.strip().strip("/")
         self.azure_blob_public_base_url = azure_blob_public_base_url.strip().rstrip("/")
+        self._blob_account_name = self._parse_connection_string_value(self.azure_blob_connection_string, "AccountName")
+        self._blob_account_key = self._parse_connection_string_value(self.azure_blob_connection_string, "AccountKey")
 
         self.logs_dir = self.root / "logs"
         self.overlays_dir = self.root / "overlays"
@@ -252,6 +258,44 @@ class ArtifactStore:
         relative_posix = relative.as_posix()
         return f"{self.artifact_url_prefix}/{relative_posix}"
 
+    def build_blob_read_url(self, blob_name: str, *, expiry_minutes: int = 30) -> str | None:
+        normalized_name = str(blob_name or "").strip().lstrip("/")
+        if not normalized_name:
+            return None
+
+        if (
+            self.backend == "blob"
+            and generate_blob_sas is not None
+            and BlobSasPermissions is not None
+            and self._blob_account_name
+            and self._blob_account_key
+        ):
+            try:
+                expiry_at = datetime.now(timezone.utc) + timedelta(minutes=max(1, int(expiry_minutes or 30)))
+                token = generate_blob_sas(
+                    account_name=self._blob_account_name,
+                    account_key=self._blob_account_key,
+                    container_name=self.azure_blob_container,
+                    blob_name=normalized_name,
+                    permission=BlobSasPermissions(read=True),
+                    expiry=expiry_at,
+                )
+                if token:
+                    safe_blob = quote(normalized_name, safe="/")
+                    return (
+                        f"https://{self._blob_account_name}.blob.core.windows.net/"
+                        f"{self.azure_blob_container}/{safe_blob}?{token}"
+                    )
+            except Exception:
+                pass
+
+        if self.azure_blob_public_base_url:
+            return f"{self.azure_blob_public_base_url}/{normalized_name}"
+        if self._blob_service is None:
+            return None
+        account_url = self._blob_service.url.rstrip("/")
+        return f"{account_url}/{self.azure_blob_container}/{quote(normalized_name, safe='/')}"
+
     def _list_jobs_local(self, limit: int = 20) -> list[dict[str, Any]]:
         paths = sorted(self.jobs_dir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
         results: list[dict[str, Any]] = []
@@ -333,3 +377,16 @@ class ArtifactStore:
         if self.azure_blob_prefix:
             return f"{self.azure_blob_prefix}/{posix}"
         return posix
+
+    @staticmethod
+    def _parse_connection_string_value(connection_string: str, key: str) -> str:
+        target = str(key or "").strip().lower()
+        if not target:
+            return ""
+        for part in str(connection_string or "").split(";"):
+            name, sep, value = part.partition("=")
+            if not sep:
+                continue
+            if name.strip().lower() == target:
+                return value.strip()
+        return ""

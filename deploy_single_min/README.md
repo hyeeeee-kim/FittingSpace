@@ -1,77 +1,132 @@
 # deploy_single_min
 
-`deploy_single_min`은 단일 Flask 애플리케이션 안에 다음 기능을 통합한 프로젝트다.
+User-facing Flask application for the FittingSpace demo.
 
-- 상품 카탈로그 및 상세 UI
-- 실시간 신체/얼굴/감정 분석
-- Decart 연동 FitStream 스튜디오
-- 사진 기반 AI virtual try-on
-- Azure Blob 기반 이미지/아티팩트 저장
+It combines a static storefront UI with API endpoints for assistant features,
+blob-backed artifacts, studio flows, and photo try-on integration.
 
-## 실행 파일
+## Scope
 
-- 앱 엔트리포인트: `run.py`
-- Python 의존성: `requirements.txt`
-- 백엔드 코드: `mvp_api/`
-- 프런트엔드 정적 파일: `web/`
-- 런타임 데이터: `runtime/`
+Current user-visible features:
 
-## 문서 구조
+- Product catalog and product detail pages
+- FitStream Studio page
+- Photo try-on flow
+- FitMate side panel and popup page
+- Assistant BFF endpoints
+- Telemetry forwarding to `azure_functions_telemetry`
 
-모든 프로젝트 문서는 `docs/` 아래로 정리했다.
+## Directory Layout
 
 ```text
-docs/
-  architecture/
-  api/
-  frontend/
-  testing/
-  project/
-  handoff/
+deploy_single_min/
+  README.md
+  docs/
+    api/
+    architecture/
+    frontend/
+    handoff/
+    project/
+    testing/
+  mvp_api/
+    app.py
+    assistant_gateway.py
+    decart_service.py
+    job_manager.py
+    pipeline.py
+    realtime_manager.py
+    schemas.py
+    settings.py
+    photo_tryon_service.py
+    storage.py
+    telemetry_gateway.py
+  runtime/
+    catalog/
+    jobs/
+    logs/
+    models/
+    overlays/
+    realtime/
+  web/
+    index.html
+    detail.html
+    studio.html
+    fitmate.html
+    script.js
+  requirements.txt
+  run.py
 ```
 
-## 문서 인덱스
+## Main Responsibilities
 
-### Architecture
+- Serve the UI under `/ui/`
+- Expose product and try-on APIs
+- Proxy assistant requests to `fittingspace_llm`
+- Upload and fetch artifacts from local storage or Azure Blob
+- Emit telemetry to the Azure Functions collector when configured
+  - photo try-on state events
+  - sampled realtime session/frame metrics for Stream Analytics
 
-- [System Architecture](docs/architecture/SYSTEM_ARCHITECTURE.md)
-- [Module Overview](docs/architecture/MODULE_OVERVIEW.md)
-- [Integration Pipeline](docs/architecture/INTEGRATION_PIPELINE.md)
-- [Deployment Architecture](docs/architecture/DEPLOYMENT_ARCHITECTURE.md)
+## Main API Groups
 
-### API
+- Health and config
+  - `GET /health`
+  - `GET /v1/config`
+- Product and catalog
+  - `GET /v1/products`
+  - `GET /v1/products/<product_code>`
+- Studio and realtime
+  - `POST /v1/realtime/start`
+  - `POST /v1/realtime/<session_id>/frame`
+  - `POST /v1/realtime/<session_id>/stop`
+  - `POST /v1/decart/client-token`
+- Photo try-on
+  - `POST /v1/photo/segment`
+  - `POST /v1/photo/fit`
+  - `POST /v1/photo/qwen`
+- Assistant BFF
+  - `GET /v1/assistant/health`
+  - `POST /v1/assistant/chat`
+  - `POST /v1/assistant/recommend`
+  - `POST /v1/assistant/orchestrate`
+  - `POST /v1/assistant/uploads/style-image`
+  - `POST /v1/assistant/style`
 
-- [API Contract](docs/api/API_CONTRACT.md)
-
-### Frontend
-
-- [Web UI Flow](docs/frontend/WEBUI_FLOW.md)
-
-### Testing
-
-- [Test Scenarios](docs/testing/TEST_SCENARIOS.md)
-
-### Project
-
-- [Project Overview](docs/project/PROJECT_OVERVIEW.md)
-- [Detail AI Try-On Integration Plan](docs/project/DETAIL_AI_TRYON_INTEGRATION_PLAN.md)
-
-### Handoff
-
-- [Agent Handoff](docs/handoff/AGENT_HANDOFF.md)
-
-## 로컬 실행
+## Local Run
 
 ```powershell
-python -m flask --app run:app run --host=127.0.0.1 --port=8000
+cd C:\Users\NS\FS_integration\deploy_single_min
+python -m venv .venv_local
+.\.venv_local\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m flask --app run:app run --host 127.0.0.1 --port 8000
 ```
 
-메인 UI:
+Minimal environment example:
 
-- `http://127.0.0.1:8000/ui/`
+```dotenv
+LLM_INTERNAL_BASE_URL=http://127.0.0.1:8100
+LLM_INTERNAL_API_KEY=change-me-internal
+TELEMETRY_COLLECT_URL=http://127.0.0.1:7072/api/events/collect
+TELEMETRY_TIMEOUT_SEC=3
+```
 
-## 비고
+## Related Documentation
 
-- 환경설정은 루트 `.env`를 사용한다.
-- 외부 연동 기능은 Azure Blob, Decart, CatVTON, Qwen 설정이 필요하다.
-- 문서 기준선은 현재 `deploy_single_min` 코드 구조다.
+- Project overview: [docs/project/PROJECT_OVERVIEW.md](docs/project/PROJECT_OVERVIEW.md)
+- System architecture: [docs/architecture/SYSTEM_ARCHITECTURE.md](docs/architecture/SYSTEM_ARCHITECTURE.md)
+- Module overview: [docs/architecture/MODULE_OVERVIEW.md](docs/architecture/MODULE_OVERVIEW.md)
+- Integration pipeline: [docs/architecture/INTEGRATION_PIPELINE.md](docs/architecture/INTEGRATION_PIPELINE.md)
+- Deployment architecture: [docs/architecture/DEPLOYMENT_ARCHITECTURE.md](docs/architecture/DEPLOYMENT_ARCHITECTURE.md)
+- API contract: [docs/api/API_CONTRACT.md](docs/api/API_CONTRACT.md)
+- Web UI flow: [docs/frontend/WEBUI_FLOW.md](docs/frontend/WEBUI_FLOW.md)
+- Test scenarios: [docs/testing/TEST_SCENARIOS.md](docs/testing/TEST_SCENARIOS.md)
+- Agent handoff: [docs/handoff/AGENT_HANDOFF.md](docs/handoff/AGENT_HANDOFF.md)
+
+## Notes
+
+- `web/script.js` contains most client-side routing, FitMate state, and telemetry hooks.
+- `mvp_api/app.py` is the main Flask entry point.
+- Blob-backed uploads and try-on outputs are part of the production-oriented flow.
+- Realtime telemetry is sampled at the same 1-second cadence used for session log persistence.
+- Some runtime subdirectories such as capture or assistant upload blobs may be created on demand depending on storage mode and exercised features.

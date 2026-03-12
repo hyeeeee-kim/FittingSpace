@@ -1,282 +1,141 @@
 # SYSTEM_ARCHITECTURE
 
-## 1. 문서 목적
+## 목적
 
-이 문서는 `deploy_single_min` 디렉토리의 실제 코드 구조를 기준으로 현재 시스템 아키텍처를 분석하고, 향후 통합 프로젝트의 기준선으로 사용할 수 있도록 정리한 문서다.
+이 문서는 `deploy_single_min`이 현재 어떤 런타임 구조로 동작하는지, 그리고 `fittingspace_llm`과 어떻게 연결되는지를 코드 기준으로 정리한다.
 
-문서 작성 기준:
+## 상위 구조
 
-- 분석 기준일: 2026-03-08
-- 분석 대상: `run.py`, `mvp_api/`, `web/`, `runtime/`, 기존 프로젝트 문서
-- 해석 원칙: 문서 설명보다 실제 코드 동작을 우선함
-
-## 2. 현재 시스템 한 줄 요약
-
-현재 프로젝트는 단일 Flask 애플리케이션이 다음 기능을 한 번에 제공하는 구조다.
-
-- 정적 웹 UI 제공
-- 상품 카탈로그/상세 조회 API
-- 실시간 신체/얼굴/감정 분석 API
-- Decart 실시간 연동용 토큰 API
-- 사진 기반 AI virtual try-on 파이프라인
-- 로컬/Blob 스토리지 기반 런타임 아티팩트 관리
-
-즉, **웹 UI + BFF(API) + 분석 엔진 + 외부 AI 서비스 연동 로직이 한 프로세스에 응집된 모놀리식 서비스**다.
-
-## 3. 아키텍처 개요
-
-```mermaid
-flowchart LR
-    Browser["Browser\nindex/detail/studio + script.js"] -->|HTTP| Flask["Flask App\nrun.py -> mvp_api.app"]
-    Browser -->|ESM import| DecartSDK["@decartai/sdk CDN"]
-    Browser -->|Media stream| LocalCamera["User Camera"]
-
-    Flask --> Catalog["runtime/catalog/products.json"]
-    Flask --> Store["ArtifactStore\nlocal runtime or Azure Blob"]
-    Flask --> Pipeline["AnalysisPipeline\nMediaPipe/OpenCV/PIL"]
-    Flask --> Photo["PhotoTryOnService\nYOLO + CatVTON + Qwen"]
-    Flask --> DecartSvc["DecartService"]
-
-    Photo --> BlobPhoto["Photo containers\nAzure Blob"]
-    Photo --> CatVTON["External CatVTON API"]
-    Photo --> Qwen["Qwen Gradio Space"]
-
-    Store --> BlobRuntime["Azure Blob runtime container"]
-    DecartSvc --> DecartAPI["Decart API"]
-    Browser -->|client token| DecartAPI
+```text
+Browser
+  -> deploy_single_min (Flask)
+     -> runtime/catalog/products.json
+     -> Azure Blob Storage
+     -> Decart / CatVTON / Qwen
+     -> fittingspace_llm (FastAPI)
 ```
 
-## 4. 런타임 구성 요소
+## 핵심 특징
 
-### 4.1 Browser Layer
+- 브라우저는 `fittingspace_llm`을 직접 호출하지 않는다.
+- `deploy_single_min`이 BFF 역할을 하며 assistant 요청을 정규화한다.
+- 상품 데이터의 canonical ID는 `products.json.code`다.
+- assistant 추천 결과의 `product_id`는 이 `code`와 동일 규칙을 사용한다.
+- FitMate 이미지 리뷰는 사용자 업로드 이미지 또는 현재 페이지 결과 이미지를 기반으로 수행된다.
 
-브라우저는 세 개의 HTML 진입점을 가진다.
+## 주요 계층
 
-- `web/index.html`: 상품 카탈로그
-- `web/detail.html`: 상품 상세 및 사진 기반 try-on
-- `web/studio.html`: 실시간 FitStream 스튜디오
+### 1. UI 계층
 
-실제 클라이언트 로직은 대부분 `web/script.js` 하나에 집중되어 있다. 따라서 프런트엔드는 파일 분리는 되어 있지만 논리적으로는 **단일 스크립트 애플리케이션**에 가깝다.
-
-### 4.2 Application Layer
-
-Flask 앱은 `mvp_api/app.py`에 정의되어 있고 `run.py`가 이를 외부에 노출한다.
-
-백엔드는 다음 역할을 동시에 가진다.
-
-- 정적 파일 서빙(`/ui/*`)
-- 카탈로그 API 제공
-- 이미지 업로드 수신
-- 분석/분류 파이프라인 실행
-- 외부 AI 서비스 호출 중재
-- 스토리지 추상화
-- 실시간 세션 상태 유지
-
-즉, 현재 서버는 API 서버인 동시에 프런트엔드 호스팅 서버이고, 일부 AI orchestration 역할도 맡고 있다.
-
-### 4.3 Analysis Layer
-
-분석 엔진은 `AnalysisPipeline`이 담당한다.
-
-- 입력: front/side 이미지 바이트
-- 처리:
-  - OpenCV/PIL 디코드
-  - MediaPipe pose/segmentation/face mesh
-  - feature 계산
-  - body shape / face shape / emotion heuristic classification
-- 출력:
-  - 분류 결과
-  - quality flags
-  - metrics
-  - debug overlay/log path
-
-이 파이프라인은 외부 LLM 없이도 독립적으로 동작한다.
-
-### 4.4 Photo Try-On Layer
-
-사진 기반 try-on은 `PhotoTryOnService`가 담당한다.
-
-파이프라인은 3단계다.
-
-1. YOLO segmentation으로 인물 마스크 생성
-2. CatVTON API로 의상 적용
-3. Qwen으로 카메라 각도 기반 결과 생성
-
-중간 산출물은 Azure Blob 컨테이너에 저장되며, 최종 결과는 다시 Flask API를 통해 브라우저에 전달된다.
-
-### 4.5 Storage Layer
-
-스토리지는 두 갈래로 나뉜다.
-
-- `ArtifactStore`
-  - runtime 로그/오버레이/캡처/카탈로그를 관리
-  - 로컬 파일 시스템 또는 Azure Blob 중 하나 사용
-- Photo container storage
-  - try-on 파이프라인 전용 Blob 컨테이너 세트 사용
-
-이 구조는 "runtime 아티팩트"와 "photo pipeline 데이터"가 완전히 같은 저장소 추상화 위에 있지 않다는 뜻이다. 통합 프로젝트에서는 이 차이를 분명히 관리해야 한다.
-
-## 5. 상태 관리 구조
-
-현재 프로젝트에는 데이터베이스가 없다. 상태는 아래 위치에 분산된다.
-
-- 브라우저 메모리
-  - 선택된 상품
-  - 업로드 사진
-  - 카메라 상태
-  - Decart 연결 상태
-- Flask 프로세스 메모리
-  - `_realtime_sessions`
-  - `_jobs`
-  - `_job_results`
-- 로컬 파일 시스템
-  - `runtime/logs`
-  - `runtime/overlays`
-  - `runtime/realtime`
-  - `runtime/models`
-- Azure Blob Storage
-  - runtime artifact
-  - capture 이미지
-  - photo try-on 입력/출력/배경/모델
-
-### 아키텍처적 의미
-
-- 서버 재시작 시 메모리 세션은 사라진다.
-- 멀티 인스턴스 배포 시 세션 일관성이 깨질 수 있다.
-- 스토리지 경로가 사실상 계약(contract) 역할을 한다.
-
-## 6. 실제 코드 기준 계층 분리
-
-현재 코드에서 드러나는 논리 계층은 아래와 같다.
-
-### Presentation
-
-- `web/*.html`
-- `web/style.css`
+- `web/index.html`
+- `web/detail.html`
+- `web/studio.html`
+- `web/fitmate.html`
 - `web/script.js`
+- `web/style.css`
 
-### API / BFF
+역할:
+
+- 카탈로그, 상세, 스튜디오 렌더링
+- FitMate 위젯 / 팝업 상태 유지
+- assistant request payload 구성
+- 이미지 업로드 및 style 리뷰 UI 제공
+
+### 2. Flask BFF 계층
 
 - `mvp_api/app.py`
-
-### Domain / Orchestration
-
-- `mvp_api/pipeline.py`
-- `mvp_api/photo_tryon_service.py`
-- `mvp_api/decart_service.py`
-
-### Infrastructure
-
-- `mvp_api/storage.py`
+- `mvp_api/assistant_gateway.py`
 - `mvp_api/settings.py`
+- `mvp_api/storage.py`
 
-### Runtime Data
+역할:
+
+- `/v1/assistant/*` 노출
+- 카탈로그와 recommendation 결과 매핑
+- 업로드 이미지 저장
+- Blob read SAS URL 생성
+- upstream 에러를 BFF envelope로 변환
+
+### 3. 내부 LLM 서비스 계층
+
+- `fittingspace_llm /chat`
+- `fittingspace_llm /recommend`
+- `fittingspace_llm /chat/orchestrate`
+- `fittingspace_llm /chat/style`
+
+역할:
+
+- 일반 대화
+- 임베딩 기반 추천
+- intent 기반 orchestrate
+- 이미지 style / TPO 평가
+
+### 4. 외부 스토리지 / 외부 서비스
+
+- Azure Blob
+- Decart
+- CatVTON API
+- Qwen Space
+
+## FitMate 흐름
+
+### 일반 대화
+
+1. 브라우저가 작은 위젯 또는 `fitmate.html`에서 메시지 입력
+2. 위젯은 `/v1/assistant/chat`, 팝업은 `/v1/assistant/orchestrate` 호출
+3. Flask가 현재 상품 / 페이지 문맥을 보강
+4. `fittingspace_llm` 호출
+5. 추천 결과는 카탈로그와 다시 조인해 UI-friendly payload로 반환
+
+### 이미지 style 리뷰
+
+1. 사용자가 팝업에서 이미지를 업로드하거나 현재 결과를 재사용
+2. `POST /v1/assistant/uploads/style-image`
+3. Flask가 이미지를 Blob 또는 local runtime에 저장
+4. Blob backend이면 `aibody-artifacts/assistant/style_uploads/...`에 저장
+5. style 요청 시 Blob read SAS URL 생성
+6. `POST /v1/assistant/style`
+7. Flask가 `fittingspace_llm /chat/style` 호출
+8. 응답을 `review + tpo + minimal_change` 구조로 정리
+9. 최소 수정 상품은 메인 카탈로그 기준으로 카드 1개로 매핑
+
+## 데이터 소스
+
+### 상품
 
 - `runtime/catalog/products.json`
-- `runtime/models/*`
-- `runtime/realtime/*.jsonl`
 
-다만 실제 구현은 계층 간 경계가 엄격하지 않다. 예를 들어 `app.py`가 route handler, validation, orchestration, 일부 session management를 동시에 맡는다.
+중요 필드:
 
-## 7. 아키텍처 상 주요 사용자 흐름
+- `code`
+- `name`
+- `category`
+- `gender`
+- `style_tags`
+- `thumbnail_url`
+- `reference_image_url`
 
-### 7.1 Catalog / Product Detail
+### runtime artifact
 
-1. 브라우저가 `/v1/products` 호출
-2. Flask가 `runtime/catalog/products.json` 로드
-3. 필요 시 Blob URL 확장
-4. 클라이언트가 상세 페이지 렌더링
+- `runtime/logs`
+- `runtime/overlays`
+- `runtime/jobs`
+- `runtime/realtime`
 
-### 7.2 Realtime Analysis
+### Blob artifact
 
-1. 브라우저가 `/v1/realtime/start` 호출
-2. Flask가 세션을 메모리에 생성
-3. 브라우저가 주기적으로 `/v1/realtime/<id>/frame` 호출
-4. `AnalysisPipeline`이 각 프레임 분석
-5. 결과가 JSON으로 반환되고 일부 tick은 JSONL로 저장
+- `aibody-artifacts/runtime/...`
+- `aibody-artifacts/assistant/style_uploads/...`
 
-### 7.3 Detail Photo Try-On
+## 현재 상태 요약
 
-1. 사진 업로드
-2. `/v1/photo/segment`
-3. `/v1/photo/fit`
-4. `/v1/photo/qwen`
-5. 실패 시 Step 2 결과를 fallback으로 사용
+- assistant `chat`, `recommend`, `orchestrate`, `style` BFF 모두 노출됨
+- `fitmate.html` 팝업은 이미지 업로드와 style 리뷰까지 연결됨
+- assistant 업로드 이미지는 Blob read SAS 기반으로 실모델에 전달됨
+- photo try-on은 별도 Blob 컨테이너와 외부 서비스에 의존함
 
-### 7.4 Decart Realtime
+## 현재 남은 운영 리스크
 
-1. 브라우저가 `/v1/decart/client-token` 호출
-2. Flask가 Decart API에 클라이언트 토큰 요청
-3. 브라우저가 CDN SDK를 로드
-4. 브라우저가 직접 Decart 세션을 연결
-
-즉, Decart는 **서버가 프록시하고 브라우저가 실제 세션을 붙는 구조**다.
-
-## 8. 코드에서 드러나는 중요한 사실
-
-### 8.1 `run.py`는 Azure 배포 흔적을 포함한다
-
-`run.py`는 다음 경로를 import 후보에 추가한다.
-
-- `/home/site/wwwroot`
-- `/tmp/zipdeploy/extracted`
-
-이는 현재 프로젝트가 Azure App Service 또는 유사한 zip deploy 환경을 염두에 두고 작성되었음을 시사한다.
-
-### 8.2 비동기 Job Manager는 구현돼 있지만 현재 미사용 상태다
-
-`job_manager.py`, `realtime_manager.py`가 존재하지만 `app.py`는 자체 in-memory dict와 thread lock을 직접 사용한다.
-
-아키텍처적으로는 아래 의미가 있다.
-
-- 설계상 비동기 manager 계층을 만들려 했음
-- 현재 운영 코드는 더 단순한 inline 방식으로 정리된 상태
-- 통합 프로젝트에서 manager 계층을 되살릴지, 제거할지 결정 필요
-
-### 8.3 `analyze/submit`은 이름과 달리 실질적으로 동기 처리다
-
-`/v1/analyze/submit`는 "submit"이라는 이름을 가지지만 실제로는 inline 실행 후 즉시 `completed` 상태를 반환한다. 즉, 진짜 queue 기반 async job contract가 아니다.
-
-## 9. 현재 구조의 장점
-
-- 단일 배포 단위라서 로컬 실행과 데모 운영이 쉽다
-- 프런트/백엔드가 같은 origin에 있어 CORS 부담이 적다
-- Blob 기반 이미지 관리가 이미 붙어 있어 미디어 중심 기능 확장이 쉽다
-- 상품 카탈로그와 try-on 기능이 한 서버 안에 있어 흐름이 단순하다
-
-## 10. 현재 구조의 한계
-
-- `app.py`와 `script.js`가 너무 많은 책임을 가진다
-- 세션 상태가 메모리 기반이라 수평 확장에 취약하다
-- 외부 AI 서비스 실패가 UI 경험에 직접 노출된다
-- 에러 응답 형식이 엔드포인트별로 일관되지 않다
-- photo pipeline storage와 runtime storage가 이원화되어 있다
-- LLM 기능이 실제로는 통합되지 않았는데 프런트 설정에는 `llmApiBase`가 남아 있다
-
-## 11. 통합 프로젝트 관점의 권장 아키텍처 방향
-
-현재 구조를 기반으로 다른 프로젝트, 특히 LLM 프로젝트를 통합하려면 아래 원칙이 현실적이다.
-
-### 권장 방향
-
-- Flask 앱은 당분간 BFF + UI 서버 역할 유지
-- LLM 기능은 별도 서비스로 분리
-- Flask는 상품/세션/try-on/analysis 중심 orchestration 담당
-- LLM 서비스는 추천, 프롬프트 생성, 검색 보강, 챗봇 응답 생성 담당
-
-### 권장 이유
-
-- 현재 Flask 앱은 이미 외부 API orchestration 패턴을 가지고 있음
-- Decart, CatVTON, Qwen처럼 외부 서비스 연동 모델과 잘 맞음
-- LLM 장애를 core fitting API와 분리 가능
-
-## 12. 통합 문서 기준 결론
-
-`deploy_single_min`은 단순한 프런트 프로젝트가 아니라, **상품 카탈로그, 실시간 분석, 사진 기반 virtual try-on, 외부 생성형 AI 연동을 한 프로세스 안에 묶은 통합형 Flask 플랫폼**이다.
-
-향후 통합 프로젝트 문서는 아래 전제를 가져야 한다.
-
-- 현재 구조는 모놀리식이지만 기능적으로는 멀티 서비스형
-- 외부 AI 서비스 연동이 핵심이므로 network boundary를 먼저 문서화해야 함
-- 데이터베이스보다 Blob/path/session contract가 더 중요한 시스템임
-- 통합 시 가장 먼저 정리해야 할 것은 세션/에러/스토리지 계약의 표준화다
+- assistant 업로드 asset 메타는 메모리에도 유지되므로 서버 재시작 직후 오래된 `asset_id` 재사용은 보장되지 않는다.
+- photo try-on은 모델 파일, background 이미지, 외부 API 설정이 맞아야 전체 경로가 동작한다.
+- 카탈로그 이미지 URL과 LLM metadata 이미지 컨테이너 정책이 다르면 운영 시 혼선이 생길 수 있다.

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
 
 import httpx
 
@@ -62,6 +63,71 @@ class AssistantGateway:
         if cleaned_filters:
             payload["filters"] = cleaned_filters
         return self._request_json("POST", "/recommend", payload=payload, timeout_sec=self.settings.assistant_timeout_recommend_sec)
+
+    def orchestrate(
+        self,
+        *,
+        message: str,
+        top_k: int,
+        mode: str | None = None,
+        context: dict[str, str] | None = None,
+        images: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "message": str(message or "").strip(),
+            "top_k": int(top_k),
+            "context": {
+                str(key).strip(): str(value).strip()
+                for key, value in (context or {}).items()
+                if str(key).strip() and str(value).strip()
+            },
+        }
+        clean_mode = str(mode or "").strip().lower()
+        if clean_mode:
+            payload["mode"] = clean_mode
+        clean_images = {
+            str(key).strip(): str(value).strip()
+            for key, value in (images or {}).items()
+            if str(key).strip() and str(value).strip()
+        }
+        if clean_images:
+            payload["images"] = clean_images
+        return self._request_json("POST", "/chat/orchestrate", payload=payload, timeout_sec=self.settings.assistant_timeout_orchestrate_sec)
+
+    def style(
+        self,
+        *,
+        message: str,
+        session_id: str,
+        images: dict[str, str],
+        context: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
+        clean_images = {
+            str(key).strip(): str(value).strip()
+            for key, value in (images or {}).items()
+            if str(key).strip() and str(value).strip()
+        }
+        if not clean_images:
+            raise AssistantServiceError(
+                code="assistant_style_images_missing",
+                message="style request requires at least one image URL",
+                status_code=400,
+                retryable=False,
+            )
+
+        payload: dict[str, Any] = {
+            "message": str(message or "").strip(),
+            "images": clean_images,
+            "context": {
+                str(key).strip(): str(value).strip()
+                for key, value in (context or {}).items()
+                if str(key).strip() and str(value).strip()
+            },
+        }
+        normalized_session_id = self._normalize_uuid(session_id)
+        if normalized_session_id:
+            payload["session_id"] = normalized_session_id
+        return self._request_json("POST", "/chat/style", payload=payload, timeout_sec=self.settings.assistant_timeout_style_sec)
 
     def _request_json(
         self,
@@ -141,3 +207,13 @@ class AssistantGateway:
                 if isinstance(value, str) and value.strip():
                     return value.strip()
         return ""
+
+    @staticmethod
+    def _normalize_uuid(value: str) -> str | None:
+        raw = str(value or "").strip()
+        if not raw:
+            return None
+        try:
+            return str(UUID(raw))
+        except Exception:
+            return None

@@ -79,6 +79,11 @@ class Settings:
     assistant_timeout_health_sec: int
     assistant_timeout_chat_sec: int
     assistant_timeout_recommend_sec: int
+    assistant_timeout_orchestrate_sec: int
+    assistant_timeout_style_sec: int
+    telemetry_collect_url: str
+    telemetry_api_key: str
+    telemetry_timeout_sec: int
 
 
 def _env_first(*names: str, default: str = "") -> str:
@@ -140,6 +145,11 @@ def get_settings() -> Settings:
         assistant_timeout_health_sec=max(1, _parse_int(os.getenv("LLM_TIMEOUT_HEALTH_SEC", "5"), default=5)),
         assistant_timeout_chat_sec=max(1, _parse_int(os.getenv("LLM_TIMEOUT_CHAT_SEC", "8"), default=8)),
         assistant_timeout_recommend_sec=max(1, _parse_int(os.getenv("LLM_TIMEOUT_RECOMMEND_SEC", "8"), default=8)),
+        assistant_timeout_orchestrate_sec=max(1, _parse_int(os.getenv("LLM_TIMEOUT_ORCHESTRATE_SEC", "15"), default=15)),
+        assistant_timeout_style_sec=max(1, _parse_int(os.getenv("LLM_TIMEOUT_STYLE_SEC", "20"), default=20)),
+        telemetry_collect_url=_env_first("TELEMETRY_COLLECT_URL", "EVENTS_COLLECT_URL", default="").rstrip("/"),
+        telemetry_api_key=_env_first("TELEMETRY_API_KEY", "EVENTS_API_KEY"),
+        telemetry_timeout_sec=max(1, _parse_int(os.getenv("TELEMETRY_TIMEOUT_SEC", "3"), default=3)),
     )
 
 

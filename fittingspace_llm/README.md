@@ -1,248 +1,203 @@
-﻿# FittingSpace Logging Pipeline PoC
+# fittingspace_llm
 
-PoC FastAPI service that:
-- exposes `POST /chat` and `POST /chat/style`
-- supports mock responses by default and optional Azure OpenAI responses
-- emits structured events for chat and AI flow
-- writes each event as a single JSON blob to Azure Blob Storage
-- exposes `POST /events`, `GET /metrics/basic`, and `GET /health`
-- includes a demo web UI at `GET /ui` (also served at `/`)
+Internal FastAPI service for the FittingSpace assistant layer.
+
+It provides chat, style review, recommendation, and orchestration endpoints,
+emits safe event blobs, and exposes lightweight health and metrics endpoints for
+local validation.
 
 No raw user message text is stored in blobs or logs.
 
+## Current Scope
+
+- `POST /chat`
+- `POST /chat/style`
+- `POST /recommend`
+- `POST /chat/orchestrate`
+- `POST /events`
+- `GET /metrics/basic`
+- `GET /health`
+- `GET /ui` and `/`
+
+Current orchestration intents:
+
+- `chat`
+- `style`
+- `recommend`
+- `hybrid`
+
+## Project Layout
+
+```text
+fittingspace_llm/
+  app/
+    api/
+    core/
+    schemas/
+    services/
+  data/
+  docs/
+  metadata/
+  picture/
+  scripts/
+  tests/
+  AGENTS.md
+  Dockerfile
+  README.md
+  requirements.txt
+  requirements-dev.txt
+```
+
+Directory notes:
+
+- `app/api/`
+  - FastAPI routes for chat, style, recommend, orchestrate, events, and UI
+- `app/services/`
+  - LLM client, event logger, recommendation engine, intent router, and storage integrations
+- `data/`
+  - embedding arrays and metadata used by local recommendation flows
+- `metadata/`
+  - additional local vector/search assets
+- `docs/`
+  - design notes, API references, architecture decisions, and session summaries
+- `scripts/`
+  - helper scripts such as embedding build and product search
+- `picture/`
+  - optional local image assets used during manual testing
+- `tests/`
+  - unit and API tests
+
+## Local-Only Artifacts
+
+The current directory also contains machine-local or generated files that are
+not the deployable source of truth:
+
+- `.env`
+- `.pytest_cache/`
+- `.tmp_py314_wheels_check/`
+- `result_chat.json`
+- `result_style.json`
+
 ## Local Run
 
-1. Create and activate virtual environment (PowerShell):
-
 ```powershell
+cd C:\Users\NS\FS_integration\fittingspace_llm
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-```
-
-2. Copy env file and set values:
-
-```powershell
 Copy-Item .env.example .env
-```
-
-or:
-
-```bash
-cp .env.example .env
-```
-
-Required env vars:
-- `AZURE_STORAGE_CONNECTION_STRING`
-- `API_KEY` when `AUTH_ENABLED=true`
-
-Optional env vars:
-- `BLOB_CONTAINER_NAME` (default: `fitting-logs`)
-- `BLOB_PREFIX` (default: `poc/`)
-- `AUTH_ENABLED` (default: `true`)
-- `PORT` (default: `8000`)
-- `LOG_LEVEL` (default: `INFO`)
-- `BLOB_UPLOAD_TIMEOUT_SEC` (default: `5`)
-- `MODEL_PROVIDER` (default: `mock`; allowed: `mock`, `azure_openai`)
-- `FALLBACK_TO_MOCK` (default: `true`)
-- `AZURE_OPENAI_TIMEOUT_SECONDS` (default: `15`)
-- `AZURE_OPENAI_API_VERSION` (default: `2025-01-01-preview`)
-- `AZURE_OPENAI_ENDPOINT` (required when `MODEL_PROVIDER=azure_openai`)
-- `AZURE_OPENAI_API_KEY` (required when `MODEL_PROVIDER=azure_openai`)
-- `AZURE_OPENAI_DEPLOYMENT` (required when `MODEL_PROVIDER=azure_openai`)
-
-3. Run server:
-
-```bash
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-4. (Optional) Run tests in the virtual environment:
+If this service is used behind `deploy_single_min`, it is typically run on port
+`8100` instead:
+
+```powershell
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8100
+```
+
+## Important Settings
+
+Required or commonly used environment variables:
+
+- `AZURE_STORAGE_CONNECTION_STRING`
+- `API_KEY` when `AUTH_ENABLED=true`
+- `AUTH_ENABLED`
+- `MODEL_PROVIDER`
+- `FALLBACK_TO_MOCK`
+- `AZURE_OPENAI_ENDPOINT`
+- `AZURE_OPENAI_API_KEY`
+- `AZURE_OPENAI_DEPLOYMENT`
+- `AZURE_OPENAI_API_VERSION`
+- `AZURE_OPENAI_TIMEOUT_SECONDS`
+- `BLOB_CONTAINER_NAME`
+- `BLOB_PREFIX`
+
+## Runtime Modes
+
+- `MODEL_PROVIDER=mock`
+  - deterministic local PoC mode
+- `MODEL_PROVIDER=azure_openai`
+  - real Azure OpenAI calls for `/chat` and `/chat/style`
+
+`/recommend` and the recommend/hybrid orchestration path use local embeddings
+and retrieval assets under `data/` and `metadata/`.
+
+## Endpoint Snapshot
+
+### `POST /chat`
+
+- text chat response
+- emits 5 safe chat/AI events on success
+
+### `POST /chat/style`
+
+- multimodal style review
+- `images.user_outfit` required
+- emits 6 safe events on success, including `fs.fit.style_scored`
+
+### `POST /recommend`
+
+- retrieval-first recommendation
+- supports `mode=single|overall|outfit`
+- `mode=outfit` returns ranked coordinate sets
+
+### `POST /chat/orchestrate`
+
+- additive orchestration endpoint
+- routes into `chat|style|recommend|hybrid`
+- `hybrid` runs `style -> recommend`
+
+### `POST /events`
+
+- accepts already-shaped event envelopes
+
+### `GET /metrics/basic`
+
+- returns in-memory counters for local verification
+
+### `GET /health`
+
+- readiness probe
+
+## Event Safety Notes
+
+- event names must start with `fs.shop`, `fs.fit`, `fs.ai`, `fs.chat`, or `fs.dx`
+- blob names are ASCII-safe
+- raw user message text is never persisted
+- raw assistant reply text is never persisted
+- image URLs are never persisted in event payloads
+
+## Quick Test
 
 ```powershell
 $env:PYTHONPATH='.'
 pytest -q
 ```
 
-5. Open demo UI:
-
-```bash
-http://localhost:8000/ui
-```
-
-## Model Provider Modes
-
-### Mock mode (default)
-Use mock replies for stable demos and local validation.
-
-```dotenv
-MODEL_PROVIDER=mock
-FALLBACK_TO_MOCK=true
-```
-
-### Azure OpenAI mode
-Switch `/chat` and `/chat/style` to real Azure OpenAI responses.
-
-```dotenv
-MODEL_PROVIDER=azure_openai
-AZURE_OPENAI_ENDPOINT=https://<your-resource>.openai.azure.com/
-AZURE_OPENAI_API_KEY=<your-azure-openai-key>
-AZURE_OPENAI_API_VERSION=2025-01-01-preview
-AZURE_OPENAI_DEPLOYMENT=<your-deployment-name>
-AZURE_OPENAI_TIMEOUT_SECONDS=15
-FALLBACK_TO_MOCK=true
-```
-
-If `FALLBACK_TO_MOCK=true`, failed Azure calls automatically return a mock reply.
-If `FALLBACK_TO_MOCK=false`, failed Azure calls return HTTP `502` from chat endpoints.
-For Korean user messages, Azure mode is prompted to answer in Korean by default.
-
-Never commit real secrets or API keys to this repository.
-
-## GitHub Safety
-
-- Keep real credentials only in `.env`. The repository should only include `.env.example`.
-- Local runtime artifacts such as `result_*.json`, virtualenv files, caches, and `.pyc` files are ignored via `.gitignore`.
-- Before pushing, verify `git status` does not include `.env` or other machine-local files.
-
-## Dataset Notice
-
-- This repository does not distribute third-party product images.
-- Product images were intentionally excluded due to copyright and licensing constraints.
-- The sample dataset included here is metadata-only and is provided for PoC development and demonstration purposes.
-
-## API Endpoints
-
-- `POST /chat`
-  - text chat response (`reply`, `trace_id`, `request_id`, `session_id`, `latency_ms`)
-  - emits 5 events on success
-- `POST /chat/style`
-  - multimodal style evaluation (text + SAS image URLs)
-  - `images.user_outfit` is required (`product` and `tryon` optional)
-  - emits 6 events on success (includes `fs.fit.style_scored`)
-- `POST /events`
-- `GET /metrics/basic`
-- `GET /health`
-- `GET /ui` and `/`
-
-Response encoding note:
-- `/chat` and `/chat/style` return `Content-Type: application/json; charset=utf-8`.
-- This improves Korean text decoding in Windows PowerShell clients.
-
-## Create Blob Container
-
-Using Azure CLI:
-
-```bash
-az storage container create \
-  --name fitting-logs \
-  --connection-string "$AZURE_STORAGE_CONNECTION_STRING"
-```
-
-PowerShell:
+Minimal chat example:
 
 ```powershell
-az storage container create --name fitting-logs --connection-string $env:AZURE_STORAGE_CONNECTION_STRING
+$body = @{ message = "Hello" } | ConvertTo-Json
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/chat" -Method Post -ContentType "application/json" -Headers @{ "X-API-Key" = "change-me" } -Body $body
 ```
 
-## curl Examples
-
-`POST /chat` (API key required if auth enabled):
-
-```bash
-curl -X POST http://localhost:8000/chat \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: change-me" \
-  -d '{"message":"안녕하세요","user_id":"demo-user"}'
-```
-
-`POST /chat/style` (API key required if auth enabled):
-
-```bash
-curl -X POST http://localhost:8000/chat/style \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: change-me" \
-  -d '{
-    "message":"Evaluate this office outfit",
-    "images":{"user_outfit":"https://example.blob.core.windows.net/images/outfit.jpg?<sas-token>"},
-    "context":{"occasion":"office","season":"fall","gender":"unisex"}
-  }'
-```
-
-`POST /events` single event:
-
-```bash
-curl -X POST http://localhost:8000/events \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: change-me" \
-  -d '{
-    "event_id":"11111111-1111-1111-1111-111111111111",
-    "event_name":"fs.dx.manual_injected",
-    "event_version":1,
-    "occurred_at":"2026-03-03T12:00:00Z",
-    "received_at":"2026-03-03T12:00:00Z",
-    "trace_id":"22222222-2222-2222-2222-222222222222",
-    "request_id":"manual-1",
-    "payload":{"source":"curl"}
-  }'
-```
-
-`GET /metrics/basic`:
-
-```bash
-curl http://localhost:8000/metrics/basic
-```
-
-## Event and Blob Notes
-
-- Event name must start with one of:
-  - `fs.shop`
-  - `fs.fit`
-  - `fs.ai`
-  - `fs.chat`
-  - `fs.dx`
-- Blob name format:
-  - `{prefix}{YYYY-MM-DD}/evt_{event_name_sanitized}_{HHMMSS}_{event_id}.json`
-- Sanitization:
-  - event name `.` replaced with `-`
-  - only `[a-zA-Z0-9-_]` retained in event name section
-  - blob names are ASCII-only
-- Payload is UTF-8 JSON; raw user message text is never persisted.
-- Raw assistant reply text is never persisted.
-- Image URLs are never persisted in event payloads.
-
-## PowerShell Quick Test
-
-`POST /chat`:
-
-```powershell
-$body = @{ message = "Recommend a style for my outfit" } | ConvertTo-Json
-Invoke-RestMethod -Uri "http://127.0.0.1:8000/chat" -Method Post -ContentType "application/json" -Body $body
-```
-
-`POST /chat/style`:
+Minimal orchestrate example:
 
 ```powershell
 $body = @{
-  message = "Please evaluate this outfit style"
+  message = "Recommend items that match this outfit"
+  top_k = 3
   images = @{ user_outfit = "<sas-url>" }
-  context = @{ occasion = "office"; season = "fall"; gender = "unisex" }
 } | ConvertTo-Json -Depth 10
-Invoke-RestMethod -Uri "http://127.0.0.1:8000/chat/style" -Method Post -ContentType "application/json" -Body $body
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/chat/orchestrate" -Method Post -ContentType "application/json" -Headers @{ "X-API-Key" = "change-me" } -Body $body
 ```
 
-## Demo Recording Script (3 Steps)
+## Related Docs
 
-1. Start service and confirm probe:
-   - `GET /health` returns `{"status":"ok"}`.
-2. Send 2-3 `POST /chat` requests with different languages (`ko`, `en`) and show successful responses.
-3. Show Azure container path `poc/YYYY-MM-DD/` and `GET /metrics/basic` counts increasing.
-
-## Deployment Notes (App Service / Container Apps)
-
-- Set `PORT` env var and run on `0.0.0.0`.
-- Set all secrets/config via environment variables.
-- Keep `GET /health` as the readiness/liveness probe endpoint.
-- Ensure `API_KEY` is set when `AUTH_ENABLED=true`.
-- Configure `AZURE_STORAGE_CONNECTION_STRING`, `BLOB_CONTAINER_NAME`, `BLOB_PREFIX` in platform settings.
+- [docs/STATUS.md](docs/STATUS.md)
+- [docs/INTEGRATION_LLM.md](docs/INTEGRATION_LLM.md)
+- [docs/ORCHESTRATION_API.md](docs/ORCHESTRATION_API.md)
+- [docs/RAG_API.md](docs/RAG_API.md)
+- [docs/STORAGE_STRUCTURE.md](docs/STORAGE_STRUCTURE.md)

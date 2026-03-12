@@ -15,6 +15,7 @@
 **/.mypy_cache/
 **/.ruff_cache/
 **/.tmp_py314_wheels_check/
+**/.python_packages/
 *.py[cod]
 *.pyo
 *.pyd
@@ -37,6 +38,7 @@ Desktop.ini
 *.tmp
 *.bak
 result_*.json
+local.settings.json
 
 # local db
 *.db

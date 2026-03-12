@@ -4,6 +4,7 @@ import asyncio
 import threading
 import time
 import re
+from io import BytesIO
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -16,11 +17,13 @@ from typing import Any
 
 from flask import Flask, Response, jsonify, redirect, request, send_from_directory
 from flask_cors import CORS
+from PIL import Image
 
 from mvp_api.assistant_gateway import AssistantGateway, AssistantServiceError
 from mvp_api.decart_service import DecartService
 from mvp_api.pipeline import AnalysisPipeline
 from mvp_api.photo_tryon_service import PhotoTryOnError, PhotoTryOnService
+from mvp_api.telemetry_gateway import TelemetryGateway, TelemetryServiceError
 from mvp_api.schemas import (
     AnalyzeInputSummary,
     AnalyzeJobDetailResponse,
@@ -50,6 +53,7 @@ QWEN_AZIMUTH_MIN = 0.0
 QWEN_AZIMUTH_MAX = 359.0
 QWEN_ELEVATION_MIN = -30.0
 QWEN_ELEVATION_MAX = 60.0
+ASSISTANT_STYLE_UPLOAD_PREFIX = "assistant/style_uploads"
 
 
 class AppValidationError(Exception):
@@ -78,6 +82,20 @@ class _RealtimeSessionRuntime:
     last_side_frame: bytes | None = None
     last_persist_ts: float = 0.0
     session_log_path: Path | None = None
+    telemetry_trace_id: str | None = None
+
+
+@dataclass
+class _AssistantUploadedAsset:
+    asset_id: str
+    filename: str
+    mime_type: str
+    width: int
+    height: int
+    created_at: datetime
+    local_path: Path | None = None
+    blob_name: str | None = None
+    external_url: str | None = None
 
 
 artifact_store = ArtifactStore(
@@ -93,6 +111,10 @@ pipeline = AnalysisPipeline(artifact_store)
 decart_service = DecartService(settings)
 photo_tryon_service = PhotoTryOnService(settings)
 assistant_gateway = AssistantGateway(settings)
+telemetry_gateway = TelemetryGateway(settings)
+
+_assistant_uploads_lock = threading.Lock()
+_assistant_uploaded_assets: dict[str, _AssistantUploadedAsset] = {}
 
 _realtime_lock = threading.Lock()
 _realtime_sessions: dict[str, _RealtimeSessionRuntime] = {}
@@ -185,6 +207,7 @@ def config_info():
             "photo_catvton_configured": bool(settings.photo_catvton_api_url and settings.photo_catvton_api_key),
             "photo_qwen_configured": bool(settings.photo_qwen_space_id),
             "assistant_configured": assistant_gateway.is_configured,
+            "telemetry_collect_configured": telemetry_gateway.is_configured,
         }
     )
 
@@ -224,8 +247,8 @@ def assistant_health():
             "assistant_service": "up",
             "chat": True,
             "recommend": True,
-            "orchestrate": False,
-            "style": False,
+            "orchestrate": True,
+            "style": True,
             "upstream": health_payload,
         },
         request_id=request_id,
@@ -435,6 +458,346 @@ def assistant_recommend():
         intent="recommend",
         latency_ms=_elapsed_ms(started),
     )
+
+
+@app.route("/v1/assistant/orchestrate", methods=["POST"])
+def assistant_orchestrate():
+    request_id = uuid.uuid4().hex
+    started = time.perf_counter()
+    payload = request.get_json(silent=True) or {}
+
+    message = str(payload.get("message") or "").strip()
+    if not message:
+        return _assistant_error_response(
+            code="VALIDATION_ERROR",
+            message="message is required",
+            request_id=request_id,
+            intent="orchestrate",
+            status_code=400,
+            retryable=False,
+            latency_ms=_elapsed_ms(started),
+        )
+
+    raw_top_k = payload.get("top_k", 5)
+    try:
+        top_k = int(raw_top_k)
+    except Exception:
+        top_k = 5
+    if top_k < 1 or top_k > 12:
+        return _assistant_error_response(
+            code="VALIDATION_ERROR",
+            message="top_k must be between 1 and 12",
+            request_id=request_id,
+            intent="orchestrate",
+            status_code=400,
+            retryable=False,
+            latency_ms=_elapsed_ms(started),
+        )
+
+    session_id = str(payload.get("session_id") or "").strip() or uuid.uuid4().hex
+    raw_mode = str(payload.get("mode") or "").strip().lower()
+    if raw_mode and raw_mode not in {"single", "overall", "outfit"}:
+        return _assistant_error_response(
+            code="VALIDATION_ERROR",
+            message="mode must be one of: single, overall, outfit",
+            request_id=request_id,
+            intent="orchestrate",
+            status_code=400,
+            retryable=False,
+            latency_ms=_elapsed_ms(started),
+            session_id=session_id,
+        )
+
+    page = str(payload.get("page") or "fitmate").strip().lower() or "fitmate"
+    selected_product_code = str(payload.get("selected_product_code") or "").strip()
+    context = payload.get("context") if isinstance(payload.get("context"), dict) else {}
+    selected_product = _load_catalog_item_safe(selected_product_code)
+    orchestrate_context = _build_assistant_orchestrate_context(context=context, selected_product=selected_product)
+    orchestrate_images = _build_assistant_orchestrate_images(payload.get("images"))
+
+    try:
+        upstream = assistant_gateway.orchestrate(
+            message=message,
+            top_k=top_k,
+            mode=raw_mode or None,
+            context=orchestrate_context,
+            images=orchestrate_images,
+        )
+        mapped = _map_assistant_orchestrate_payload(
+            upstream_payload=upstream,
+            selected_product_code=selected_product_code,
+            top_k=top_k,
+            session_id=session_id,
+        )
+    except AssistantServiceError as exc:
+        if _assistant_should_fallback(exc):
+            return _assistant_success_response(
+                {
+                    "intent": "chat",
+                    "page": page,
+                    "reply": "현재 FitMate 응답이 지연되고 있습니다. 잠시 후 다시 시도해보세요.",
+                    "recommendations": [],
+                    "coordinate_sets": [],
+                    "style": None,
+                    "summary": None,
+                    "ui_actions": [],
+                    "fallback": True,
+                },
+                request_id=request_id,
+                session_id=session_id,
+                source="fallback",
+                intent="orchestrate",
+                latency_ms=_elapsed_ms(started),
+            )
+        return _assistant_error_response(
+            code="ASSISTANT_UPSTREAM_ERROR",
+            message=str(exc),
+            request_id=request_id,
+            session_id=session_id,
+            intent="orchestrate",
+            status_code=400 if exc.status_code == 400 else 502,
+            retryable=exc.retryable,
+            latency_ms=_elapsed_ms(started),
+            details={"upstream_status": exc.upstream_status} if exc.upstream_status else {},
+        )
+    except AppValidationError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        return _assistant_error_response(
+            code="UPSTREAM_BAD_RESPONSE",
+            message=str(exc),
+            request_id=request_id,
+            session_id=session_id,
+            intent="orchestrate",
+            status_code=502,
+            retryable=True,
+            latency_ms=_elapsed_ms(started),
+        )
+
+    return _assistant_success_response(
+        mapped,
+        request_id=request_id,
+        trace_id=str(upstream.get("trace_id") or "").strip() or None,
+        session_id=session_id,
+        source="llm",
+        intent="orchestrate",
+        latency_ms=_elapsed_ms(started, upstream.get("latency_ms")),
+    )
+
+
+@app.route("/v1/assistant/uploads/style-image", methods=["POST"])
+def assistant_upload_style_image():
+    request_id = uuid.uuid4().hex
+    started = time.perf_counter()
+
+    upload = request.files.get("image") or request.files.get("file")
+    if upload is None:
+        return _assistant_error_response(
+            code="VALIDATION_ERROR",
+            message="image file is required",
+            request_id=request_id,
+            intent="style_upload",
+            status_code=400,
+            retryable=False,
+            latency_ms=_elapsed_ms(started),
+        )
+
+    content = upload.read()
+    filename = upload.filename or "style-image.jpg"
+    session_id = str(request.form.get("session_id") or "").strip()
+    page = str(request.form.get("page") or request.form.get("source_page") or "fitmate").strip().lower() or "fitmate"
+    selected_product_code = str(request.form.get("selected_product_code") or "").strip()
+    anonymous_id = str(request.form.get("anonymous_id") or "").strip()
+    locale = str(request.form.get("locale") or "").strip()
+    language = str(request.form.get("language") or "").strip().lower()
+    trace_id = str(uuid.uuid4())
+    try:
+        _validate_uploaded_image(frame_filename=filename, content=content, field_name="image")
+        asset = _store_assistant_uploaded_asset(
+            filename=filename,
+            content=content,
+            mime_type=upload.mimetype or "image/jpeg",
+            metadata=_build_blob_metadata(
+                request_id=request_id,
+                trace_id=trace_id,
+                session_id=session_id,
+                anonymous_id=anonymous_id,
+                locale=locale,
+                language=language,
+                page=page,
+                selected_product_code=selected_product_code,
+                asset_type="style_upload",
+                stage="style_upload",
+            ),
+        )
+    except AppValidationError as exc:
+        return _assistant_error_response(
+            code="VALIDATION_ERROR",
+            message=str(exc.detail),
+            request_id=request_id,
+            intent="style_upload",
+            status_code=exc.status_code,
+            retryable=False,
+            latency_ms=_elapsed_ms(started),
+        )
+    except Exception as exc:  # noqa: BLE001
+        return _assistant_error_response(
+            code="UPLOAD_FAILED",
+            message=str(exc),
+            request_id=request_id,
+            intent="style_upload",
+            status_code=502,
+            retryable=True,
+            latency_ms=_elapsed_ms(started),
+        )
+
+    return _assistant_success_response(
+        {
+            "asset_id": asset.asset_id,
+            "image_url": _assistant_asset_preview_url(asset.asset_id),
+            "mime_type": asset.mime_type,
+            "width": asset.width,
+            "height": asset.height,
+        },
+        request_id=request_id,
+        source="bff",
+        intent="style_upload",
+        latency_ms=_elapsed_ms(started),
+    )
+
+
+@app.route("/v1/assistant/style", methods=["POST"])
+def assistant_style():
+    request_id = uuid.uuid4().hex
+    started = time.perf_counter()
+    payload = request.get_json(silent=True) or {}
+
+    message = str(payload.get("message") or "").strip()
+    if not message:
+        return _assistant_error_response(
+            code="VALIDATION_ERROR",
+            message="message is required",
+            request_id=request_id,
+            intent="style",
+            status_code=400,
+            retryable=False,
+            latency_ms=_elapsed_ms(started),
+        )
+
+    session_id = str(payload.get("session_id") or "").strip() or uuid.uuid4().hex
+    selected_product_code = str(payload.get("selected_product_code") or "").strip()
+    context = payload.get("context") if isinstance(payload.get("context"), dict) else {}
+    selected_product = _load_catalog_item_safe(selected_product_code)
+
+    raw_images = payload.get("images") if isinstance(payload.get("images"), dict) else {}
+    try:
+        style_images = _build_assistant_style_images(raw_images=raw_images, selected_product=selected_product)
+    except AppValidationError as exc:
+        return _assistant_error_response(
+            code="VALIDATION_ERROR",
+            message=str(exc.detail),
+            request_id=request_id,
+            session_id=session_id,
+            intent="style",
+            status_code=exc.status_code,
+            retryable=False,
+            latency_ms=_elapsed_ms(started),
+        )
+
+    style_context = _build_assistant_orchestrate_context(context=context, selected_product=selected_product)
+
+    try:
+        upstream = assistant_gateway.style(
+            message=message,
+            session_id=session_id,
+            images=style_images,
+            context=style_context,
+        )
+        mapped = _map_assistant_style_payload(upstream)
+    except AssistantServiceError as exc:
+        if _assistant_should_fallback(exc):
+            return _assistant_success_response(
+                {
+                    "review": {
+                        "one_line": "Image review is temporarily unavailable. Try again in a moment.",
+                        "style_score": None,
+                        "strengths": [],
+                        "cautions": [],
+                    },
+                    "tpo": {"primary": [], "secondary": [], "avoid": []},
+                    "minimal_change": None,
+                    "fallback": True,
+                },
+                request_id=request_id,
+                session_id=session_id,
+                source="fallback",
+                intent="style",
+                latency_ms=_elapsed_ms(started),
+            )
+        return _assistant_error_response(
+            code="ASSISTANT_UPSTREAM_ERROR",
+            message=str(exc),
+            request_id=request_id,
+            session_id=session_id,
+            intent="style",
+            status_code=400 if exc.status_code == 400 else 502,
+            retryable=exc.retryable,
+            latency_ms=_elapsed_ms(started),
+            details={"upstream_status": exc.upstream_status} if exc.upstream_status else {},
+        )
+    except AppValidationError as exc:
+        return _assistant_error_response(
+            code="VALIDATION_ERROR",
+            message=str(exc.detail),
+            request_id=request_id,
+            session_id=session_id,
+            intent="style",
+            status_code=exc.status_code,
+            retryable=False,
+            latency_ms=_elapsed_ms(started),
+        )
+    except Exception as exc:  # noqa: BLE001
+        return _assistant_error_response(
+            code="UPSTREAM_BAD_RESPONSE",
+            message=str(exc),
+            request_id=request_id,
+            session_id=session_id,
+            intent="style",
+            status_code=502,
+            retryable=True,
+            latency_ms=_elapsed_ms(started),
+        )
+
+    return _assistant_success_response(
+        mapped,
+        request_id=request_id,
+        trace_id=str(upstream.get("trace_id") or "").strip() or None,
+        session_id=str(upstream.get("session_id") or session_id).strip() or session_id,
+        source="llm",
+        intent="style",
+        latency_ms=_elapsed_ms(started, upstream.get("latency_ms")),
+    )
+
+
+@app.route("/v1/assistant/assets/<asset_id>", methods=["GET"])
+def assistant_asset_file(asset_id: str):
+    asset = _get_assistant_uploaded_asset(asset_id)
+    if asset is None:
+        raise AppValidationError("assistant asset not found", status_code=404)
+
+    if asset.local_path is not None:
+        if not asset.local_path.exists():
+            raise AppValidationError("assistant asset not found", status_code=404)
+        return Response(asset.local_path.read_bytes(), mimetype=asset.mime_type)
+
+    if asset.blob_name:
+        payload = artifact_store.download_blob_bytes(asset.blob_name)
+        if payload is None:
+            raise AppValidationError("assistant asset not found", status_code=404)
+        content, content_type = payload
+        return Response(content, mimetype=content_type or asset.mime_type)
+
+    raise AppValidationError("assistant asset not found", status_code=404)
 
 
 @app.route("/v1/decart/session", methods=["POST"])
@@ -731,13 +1094,19 @@ def photo_segment():
 
 @app.route("/v1/photo/fit", methods=["POST"])
 def photo_fit():
+    request_id = uuid.uuid4().hex
     payload = request.get_json(silent=True) or {}
     seg_filename = str(payload.get("seg_filename") or "").strip()
     garment_image_url = str(payload.get("garment_image_url") or payload.get("garment_image_blob") or "").strip()
     product_code = str(payload.get("product_code") or "").strip()
     background_filename = str(payload.get("background_filename") or "").strip()
+    session_id = str(payload.get("session_id") or "").strip()
+    anonymous_id = str(payload.get("anonymous_id") or "").strip()
+    locale = str(payload.get("locale") or "").strip()
+    language = str(payload.get("language") or "").strip().lower()
     original_width = payload.get("original_width")
     original_height = payload.get("original_height")
+    trace_id = str(uuid.uuid4())
 
     if not seg_filename or not garment_image_url or not background_filename:
         return jsonify({"success": False, "message": "Missing segmentation, garment image, or background."}), 400
@@ -747,6 +1116,23 @@ def photo_fit():
     except Exception:
         return jsonify({"success": False, "message": "original_width and original_height are required."}), 400
 
+    _emit_telemetry_event(
+        event_name="fs.fit.tryon_started",
+        session_id=session_id or trace_id,
+        request_id=request_id,
+        trace_id=trace_id,
+        anonymous_id=anonymous_id,
+        locale=locale,
+        language=language,
+        page="detail",
+        selected_product_code=product_code,
+        payload={
+            "stage": "catvton",
+            "seg_filename": seg_filename,
+            "background_filename": background_filename,
+        },
+    )
+
     try:
         result = photo_tryon_service.run_fit(
             seg_filename=seg_filename,
@@ -755,17 +1141,60 @@ def photo_fit():
             background_filename=background_filename,
             original_width=width,
             original_height=height,
+            metadata=_build_blob_metadata(
+                request_id=request_id,
+                trace_id=trace_id,
+                session_id=session_id,
+                anonymous_id=anonymous_id,
+                locale=locale,
+                language=language,
+                page="detail",
+                selected_product_code=product_code,
+                asset_type="tryon_catvton_result",
+                stage="catvton",
+            ),
         )
     except PhotoTryOnError as exc:
+        _emit_telemetry_event(
+            event_name="fs.fit.tryon_failed",
+            session_id=session_id or trace_id,
+            request_id=request_id,
+            trace_id=trace_id,
+            anonymous_id=anonymous_id,
+            locale=locale,
+            language=language,
+            page="detail",
+            selected_product_code=product_code,
+            payload={
+                "stage": "catvton",
+                "error_message": str(exc),
+                "background_filename": background_filename,
+            },
+        )
         return jsonify({"success": False, "message": str(exc)}), 400
 
-    return jsonify({"success": True, "message": "Step 2 complete: virtual fitting applied.", **result})
+    return jsonify(
+        {
+            "success": True,
+            "message": "Step 2 complete: virtual fitting applied.",
+            "request_id": request_id,
+            "trace_id": trace_id,
+            **result,
+        }
+    )
 
 
 @app.route("/v1/photo/qwen", methods=["POST"])
 def photo_qwen():
+    request_id = uuid.uuid4().hex
     payload = request.get_json(silent=True) or {}
     result_file = str(payload.get("result_file") or "").strip()
+    session_id = str(payload.get("session_id") or "").strip()
+    product_code = str(payload.get("product_code") or "").strip()
+    anonymous_id = str(payload.get("anonymous_id") or "").strip()
+    locale = str(payload.get("locale") or "").strip()
+    language = str(payload.get("language") or "").strip().lower()
+    trace_id = str(uuid.uuid4())
     try:
         azimuth = float(payload.get("azimuth", 0))
         elevation = float(payload.get("elevation", 0))
@@ -780,11 +1209,51 @@ def photo_qwen():
         return jsonify({"success": False, "message": f"elevation must be between {int(QWEN_ELEVATION_MIN)} and {int(QWEN_ELEVATION_MAX)} degrees."}), 400
 
     try:
-        result = photo_tryon_service.run_qwen(result_file=result_file, azimuth=azimuth, elevation=elevation)
+        result = photo_tryon_service.run_qwen(
+            result_file=result_file,
+            azimuth=azimuth,
+            elevation=elevation,
+            metadata=_build_blob_metadata(
+                request_id=request_id,
+                trace_id=trace_id,
+                session_id=session_id,
+                anonymous_id=anonymous_id,
+                locale=locale,
+                language=language,
+                page="detail",
+                selected_product_code=product_code,
+                asset_type="tryon_qwen_result",
+                stage="qwen",
+            ),
+        )
     except PhotoTryOnError as exc:
+        _emit_telemetry_event(
+            event_name="fs.fit.tryon_failed",
+            session_id=session_id or trace_id,
+            request_id=request_id,
+            trace_id=trace_id,
+            anonymous_id=anonymous_id,
+            locale=locale,
+            language=language,
+            page="detail",
+            selected_product_code=product_code,
+            payload={
+                "stage": "qwen",
+                "error_message": str(exc),
+                "result_file": result_file,
+            },
+        )
         return jsonify({"success": False, "message": str(exc)}), 400
 
-    return jsonify({"success": True, "message": "Step 3 complete: Qwen output generated.", **result})
+    return jsonify(
+        {
+            "success": True,
+            "message": "Step 3 complete: Qwen output generated.",
+            "request_id": request_id,
+            "trace_id": trace_id,
+            **result,
+        }
+    )
 
 
 @app.route("/v1/captures", methods=["GET"])
@@ -883,6 +1352,7 @@ def realtime_start():
     )
 
     session_id = uuid.uuid4().hex
+    telemetry_trace_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc)
     now_kst = now.astimezone(KST)
     session_log_name = f"realtime_{now_kst:%Y%m%d_%H%M%S}_{session_id[:8]}_KST.jsonl"
@@ -907,7 +1377,12 @@ def realtime_start():
         decart=decart,
     )
 
-    runtime = _RealtimeSessionRuntime(state=state, config=config, session_log_path=session_log_path)
+    runtime = _RealtimeSessionRuntime(
+        state=state,
+        config=config,
+        session_log_path=session_log_path,
+        telemetry_trace_id=telemetry_trace_id,
+    )
     with _realtime_lock:
         _realtime_sessions[session_id] = runtime
 
@@ -932,6 +1407,24 @@ def realtime_start():
                 "request_decart": config.request_decart,
                 "decart_model": config.decart_model,
             },
+        },
+    )
+
+    _emit_telemetry_event(
+        event_name="fs.dx.realtime_session_started",
+        session_id=session_id,
+        request_id=uuid.uuid4().hex,
+        trace_id=telemetry_trace_id,
+        page="studio",
+        payload={
+            "gender": config.gender,
+            "height_cm": config.height_cm,
+            "weight_kg": config.weight_kg,
+            "enable_debug": 1 if config.enable_debug else 0,
+            "request_decart": 1 if config.request_decart else 0,
+            "decart_enabled": 1 if decart.enabled else 0,
+            "decart_mode": decart.mode,
+            "decart_model": decart.model,
         },
     )
 
@@ -1029,6 +1522,19 @@ def realtime_frame(session_id: str):
             },
         )
         runtime.last_persist_ts = now_ts
+        _emit_telemetry_event(
+            event_name="fs.dx.realtime_frame_processed",
+            session_id=session_id,
+            request_id=artifacts.request_id,
+            trace_id=runtime.telemetry_trace_id or str(uuid.uuid4()),
+            page="studio",
+            payload=_build_realtime_metrics_payload(
+                artifacts=artifacts,
+                frame_index=frame_index,
+                view=view,
+                decart_enabled=bool(runtime.state.decart.enabled),
+            ),
+        )
 
     response = RealtimeFrameResponse(session=state_copy, latest=latest)
     return _json_model(response)
@@ -1065,6 +1571,22 @@ def realtime_stop(session_id: str):
             "stopped_at_utc": state_copy.updated_at.isoformat(),
             "stopped_at_kst": state_copy.updated_at.astimezone(KST).isoformat(),
             "frame_count": state_copy.frame_count,
+        },
+    )
+    _emit_telemetry_event(
+        event_name="fs.dx.realtime_session_stopped",
+        session_id=session_id,
+        request_id=uuid.uuid4().hex,
+        trace_id=runtime.telemetry_trace_id or str(uuid.uuid4()),
+        page="studio",
+        payload={
+            "reason": reason,
+            "frame_count": state_copy.frame_count,
+            "session_duration_sec": round(
+                max(0.0, (state_copy.updated_at - state_copy.created_at).total_seconds()),
+                3,
+            ),
+            "decart_enabled": 1 if state_copy.decart.enabled else 0,
         },
     )
     response = RealtimeStopResponse(session=state_copy)
@@ -1165,6 +1687,95 @@ def _assistant_error_response(
         ),
         status_code,
     )
+
+
+def _emit_telemetry_event(
+    *,
+    event_name: str,
+    session_id: str,
+    payload: dict[str, Any],
+    request_id: str | None = None,
+    trace_id: str | None = None,
+    anonymous_id: str | None = None,
+    locale: str | None = None,
+    language: str | None = None,
+    page: str | None = None,
+    selected_product_code: str | None = None,
+) -> bool:
+    try:
+        telemetry_gateway.collect_event(
+            event_name=event_name,
+            session_id=session_id,
+            payload=payload,
+            request_id=request_id,
+            trace_id=trace_id,
+            anonymous_id=anonymous_id,
+            locale=locale,
+            language=language,
+            page=page,
+            selected_product_code=selected_product_code,
+        )
+        return True
+    except TelemetryServiceError:
+        return False
+
+
+def _build_blob_metadata(
+    *,
+    request_id: str | None = None,
+    trace_id: str | None = None,
+    session_id: str | None = None,
+    anonymous_id: str | None = None,
+    locale: str | None = None,
+    language: str | None = None,
+    page: str | None = None,
+    selected_product_code: str | None = None,
+    asset_type: str | None = None,
+    stage: str | None = None,
+) -> dict[str, str]:
+    metadata: dict[str, str] = {}
+    candidates = {
+        "request_id": request_id,
+        "trace_id": trace_id,
+        "session_id": session_id,
+        "anonymous_id": anonymous_id,
+        "locale": locale,
+        "language": language,
+        "page": page,
+        "selected_product_code": selected_product_code,
+        "asset_type": asset_type,
+        "stage": stage,
+        "platform": "web",
+    }
+    for key, value in candidates.items():
+        cleaned = str(value or "").strip()
+        if cleaned and cleaned.isascii():
+            metadata[key] = cleaned[:256]
+    return metadata
+
+
+def _build_realtime_metrics_payload(
+    *,
+    artifacts,
+    frame_index: int,
+    view: str,
+    decart_enabled: bool,
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "frame_index": frame_index,
+        "view": view,
+        "quality_flag_count": len(artifacts.quality_flags),
+        "has_quality_issue": 1 if artifacts.quality_flags else 0,
+        "decart_enabled": 1 if decart_enabled else 0,
+        "body_shape_top1": artifacts.body_shape.top1,
+        "face_shape_top1": artifacts.face_shape.top1,
+        "emotion_top1": artifacts.emotion.top1,
+        "emotion_confidence": float(artifacts.emotion.confidence),
+    }
+    for key, value in artifacts.metrics.items():
+        if isinstance(value, (int, float)):
+            payload[key] = float(value)
+    return payload
 
 
 def _elapsed_ms(started: float, upstream_latency_ms: Any | None = None) -> int:
@@ -1281,6 +1892,182 @@ def _build_assistant_recommend_filters(
             filters["category"] = category
 
     return filters
+
+
+def _build_assistant_orchestrate_context(
+    *,
+    context: dict[str, Any],
+    selected_product: dict[str, Any] | None,
+) -> dict[str, str]:
+    orchestrate_context: dict[str, str] = {}
+
+    gender = _normalize_assistant_gender(context.get("gender"))
+    if gender:
+        orchestrate_context["gender"] = gender
+
+    season = _normalize_assistant_season(context.get("season"))
+    if season:
+        orchestrate_context["season"] = season
+
+    occasion = _normalize_assistant_occasion(context.get("occasion"))
+    if occasion:
+        orchestrate_context["occasion"] = occasion
+
+    category = _normalize_assistant_category(context.get("category"))
+    if not category and selected_product is not None:
+        category = _normalize_assistant_category(selected_product.get("category"))
+    if category:
+        orchestrate_context["category"] = category
+
+    return orchestrate_context
+
+
+def _build_assistant_orchestrate_images(raw_images: Any) -> dict[str, str]:
+    if not isinstance(raw_images, dict):
+        return {}
+
+    clean_images: dict[str, str] = {}
+    for key in ("user_outfit", "product", "tryon"):
+        value = str(raw_images.get(key) or "").strip()
+        if not value:
+            continue
+        if not value.lower().startswith(("http://", "https://")):
+            continue
+        clean_images[key] = value
+    return clean_images
+
+
+def _build_assistant_style_images(
+    *,
+    raw_images: dict[str, Any],
+    selected_product: dict[str, Any] | None,
+) -> dict[str, str]:
+    user_outfit_asset_id = str(raw_images.get("user_outfit_asset_id") or "").strip()
+    user_outfit_url = str(raw_images.get("user_outfit_url") or "").strip()
+
+    resolved_user_outfit = ""
+    if user_outfit_asset_id:
+        asset = _get_assistant_uploaded_asset(user_outfit_asset_id)
+        if asset is None:
+            raise AppValidationError("style image asset not found", status_code=404)
+        resolved_user_outfit = _assistant_asset_external_url(asset)
+    elif user_outfit_url:
+        resolved_user_outfit = _assistant_absolute_url(user_outfit_url)
+
+    if not resolved_user_outfit.lower().startswith(("http://", "https://")):
+        raise AppValidationError("images.user_outfit_asset_id or images.user_outfit_url is required", status_code=400)
+
+    images: dict[str, str] = {"user_outfit": resolved_user_outfit}
+
+    product_url = str(raw_images.get("product_url") or "").strip()
+    if not product_url and selected_product is not None:
+        product_url = str(selected_product.get("reference_image_url") or "").strip()
+    if product_url:
+        resolved_product_url = _assistant_absolute_url(product_url)
+        if resolved_product_url.lower().startswith(("http://", "https://")):
+            images["product"] = resolved_product_url
+
+    tryon_url = str(raw_images.get("tryon_url") or "").strip()
+    if tryon_url:
+        resolved_tryon_url = _assistant_absolute_url(tryon_url)
+        if resolved_tryon_url.lower().startswith(("http://", "https://")):
+            images["tryon"] = resolved_tryon_url
+
+    return images
+
+
+def _assistant_absolute_url(raw_value: str) -> str:
+    value = str(raw_value or "").strip()
+    if not value:
+        return ""
+    if value.lower().startswith(("http://", "https://")):
+        return value
+    if value.startswith("/"):
+        return urllib.parse.urljoin(request.url_root, value.lstrip("/"))
+    if re.match(r"^[a-zA-Z0-9._-]+(?:/[a-zA-Z0-9._/-]+)?$", value):
+        return urllib.parse.urljoin(request.url_root, value)
+    return ""
+
+
+def _get_assistant_uploaded_asset(asset_id: str) -> _AssistantUploadedAsset | None:
+    key = str(asset_id or "").strip()
+    if not key:
+        return None
+    with _assistant_uploads_lock:
+        return _assistant_uploaded_assets.get(key)
+
+
+def _assistant_asset_preview_url(asset_id: str) -> str:
+    return f"/v1/assistant/assets/{urllib.parse.quote(str(asset_id or '').strip())}"
+
+
+def _assistant_asset_external_url(asset: _AssistantUploadedAsset) -> str:
+    if asset.external_url:
+        return asset.external_url
+    return _assistant_absolute_url(_assistant_asset_preview_url(asset.asset_id))
+
+
+def _store_assistant_uploaded_asset(
+    *,
+    filename: str,
+    content: bytes,
+    mime_type: str,
+    metadata: dict[str, str] | None = None,
+) -> _AssistantUploadedAsset:
+    try:
+        with Image.open(BytesIO(content)) as image:
+            width, height = image.size
+            image_format = str(image.format or "").strip().lower()
+    except Exception as exc:  # noqa: BLE001
+        raise AppValidationError(f"invalid image file: {exc}", status_code=400) from exc
+
+    asset_id = f"assistant_img_{uuid.uuid4().hex}"
+    suffix = Path(str(filename or "style-image.jpg")).suffix.lower()
+    if suffix not in IMAGE_EXTENSIONS:
+        suffix = f".{image_format}" if image_format in {"jpg", "jpeg", "png", "webp", "bmp"} else ".jpg"
+
+    normalized_mime_type = str(mime_type or "").strip() or Image.MIME.get(image_format.upper(), "image/jpeg")
+    created_at = datetime.now(timezone.utc)
+
+    asset = _AssistantUploadedAsset(
+        asset_id=asset_id,
+        filename=f"{asset_id}{suffix}",
+        mime_type=normalized_mime_type,
+        width=int(width or 0),
+        height=int(height or 0),
+        created_at=created_at,
+    )
+
+    if artifact_store.backend == "blob":
+        blob_name = f"{ASSISTANT_STYLE_UPLOAD_PREFIX}/{asset.filename}"
+        saved_blob_name = artifact_store.save_blob_bytes(
+            blob_name,
+            content,
+            content_type=asset.mime_type,
+            metadata=metadata,
+        )
+        if not saved_blob_name:
+            raise AppValidationError("style image upload failed", status_code=502)
+        asset.blob_name = saved_blob_name
+        asset.external_url = _build_assistant_blob_public_url(saved_blob_name)
+    else:
+        uploads_dir = settings.storage_root / "assistant_uploads"
+        uploads_dir.mkdir(parents=True, exist_ok=True)
+        local_path = (uploads_dir / asset.filename).resolve()
+        local_path.write_bytes(content)
+        asset.local_path = local_path
+
+    with _assistant_uploads_lock:
+        _assistant_uploaded_assets[asset.asset_id] = asset
+
+    return asset
+
+
+def _build_assistant_blob_public_url(blob_name: str) -> str | None:
+    normalized_name = str(blob_name or "").strip().lstrip("/")
+    if not normalized_name:
+        return None
+    return artifact_store.build_blob_read_url(normalized_name)
 
 
 def _normalize_assistant_gender(value: Any) -> str:
@@ -1416,6 +2203,171 @@ def _map_assistant_recommendation_payload(
         "reply": "추천 결과를 준비했습니다." if recommendations else "",
         "recommendations": recommendations[:top_k],
         "coordinate_sets": coordinate_sets[:top_k],
+        "fallback": False,
+    }
+
+
+def _map_assistant_style_payload(style_payload: dict[str, Any]) -> dict[str, Any]:
+    review = {
+        "style_score": style_payload.get("style_score"),
+        "one_line": str(style_payload.get("one_line") or "").strip(),
+        "strengths": [str(item).strip() for item in style_payload.get("strengths") or [] if str(item).strip()],
+        "cautions": [str(item).strip() for item in style_payload.get("cautions") or [] if str(item).strip()],
+    }
+
+    tpo_payload = style_payload.get("tpo") if isinstance(style_payload.get("tpo"), dict) else {}
+    tpo = {
+        "primary": _map_assistant_tpo_bucket(tpo_payload.get("primary")),
+        "secondary": _map_assistant_tpo_bucket(tpo_payload.get("secondary")),
+        "avoid": _map_assistant_tpo_bucket(tpo_payload.get("avoid")),
+    }
+
+    minimal_change_payload = style_payload.get("minimal_change") if isinstance(style_payload.get("minimal_change"), dict) else {}
+    minimal_change: dict[str, Any] | None = None
+    product_id = str(minimal_change_payload.get("product_id") or "").strip()
+    if product_id:
+        catalog_item = _load_catalog_item_safe(product_id)
+        minimal_change = {
+            "action": str(minimal_change_payload.get("action") or "").strip(),
+            "reason": str(minimal_change_payload.get("reason") or "").strip(),
+            "expected_effect": str(minimal_change_payload.get("expected_effect") or "").strip(),
+        }
+        if catalog_item is not None:
+            mapped_item = _catalog_item_to_assistant_recommendation(catalog_item, rank=1, reason=minimal_change["reason"])
+            minimal_change.update(
+                {
+                    "product_code": mapped_item["product_code"],
+                    "name": mapped_item["name"],
+                    "summary": mapped_item["summary"],
+                    "thumbnail_url": mapped_item["thumbnail_url"],
+                }
+            )
+    elif any(str(minimal_change_payload.get(key) or "").strip() for key in ("action", "reason", "expected_effect")):
+        minimal_change = {
+            "action": str(minimal_change_payload.get("action") or "").strip(),
+            "reason": str(minimal_change_payload.get("reason") or "").strip(),
+            "expected_effect": str(minimal_change_payload.get("expected_effect") or "").strip(),
+        }
+
+    return {
+        "review": review,
+        "tpo": tpo,
+        "minimal_change": minimal_change,
+    }
+
+
+def _map_assistant_tpo_bucket(raw_bucket: Any) -> list[dict[str, str]]:
+    if not isinstance(raw_bucket, list):
+        return []
+    bucket: list[dict[str, str]] = []
+    for item in raw_bucket:
+        if not isinstance(item, dict):
+            continue
+        label = str(item.get("label") or "").strip().lower()
+        reason = str(item.get("reason") or "").strip()
+        if not label or not reason:
+            continue
+        bucket.append({"label": label, "reason": reason})
+    return bucket
+
+
+def _assistant_orchestrate_ui_actions(intent: str, recommendations: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    actions: list[dict[str, Any]] = []
+    if recommendations:
+        product_code = str(recommendations[0].get("product_code") or "").strip()
+        if product_code:
+            actions.append(
+                {
+                    "type": "open_product",
+                    "product_code": product_code,
+                    "label": "상품 보기",
+                }
+            )
+    if intent in {"recommend", "hybrid"}:
+        actions.append({"type": "refresh_recommendations", "label": "추천 다시 보기"})
+    return actions
+
+
+def _map_assistant_orchestrate_payload(
+    *,
+    upstream_payload: dict[str, Any],
+    selected_product_code: str,
+    top_k: int,
+    session_id: str,
+) -> dict[str, Any]:
+    intent = str(upstream_payload.get("intent") or "chat").strip().lower() or "chat"
+    data = upstream_payload.get("data") if isinstance(upstream_payload.get("data"), dict) else {}
+
+    if intent == "recommend":
+        mapped_recommendation = _map_assistant_recommendation_payload(
+            upstream_payload=data,
+            selected_product_code=selected_product_code,
+            top_k=top_k,
+        )
+        recommendations = mapped_recommendation.get("recommendations") or []
+        return {
+            "intent": "recommend",
+            "reply": str(mapped_recommendation.get("reply") or "추천 결과를 준비했습니다.").strip(),
+            "session_id": session_id,
+            "recommendations": recommendations,
+            "coordinate_sets": mapped_recommendation.get("coordinate_sets") or [],
+            "style": None,
+            "summary": None,
+            "ui_actions": _assistant_orchestrate_ui_actions("recommend", recommendations),
+            "fallback": False,
+        }
+
+    if intent == "style":
+        style = _map_assistant_style_payload(data)
+        return {
+            "intent": "style",
+            "reply": str(style.get("one_line") or "스타일 분석을 완료했습니다.").strip(),
+            "session_id": session_id,
+            "recommendations": [],
+            "coordinate_sets": [],
+            "style": style,
+            "summary": None,
+            "ui_actions": [],
+            "fallback": False,
+        }
+
+    if intent == "hybrid":
+        recommendation_payload = data.get("recommendation") if isinstance(data.get("recommendation"), dict) else {}
+        mapped_recommendation = _map_assistant_recommendation_payload(
+            upstream_payload=recommendation_payload,
+            selected_product_code=selected_product_code,
+            top_k=top_k,
+        )
+        recommendations = mapped_recommendation.get("recommendations") or []
+        style_payload = data.get("style") if isinstance(data.get("style"), dict) else {}
+        style = _map_assistant_style_payload(style_payload)
+        summary_payload = data.get("summary") if isinstance(data.get("summary"), dict) else {}
+        reply = str(summary_payload.get("one_line") or style.get("one_line") or mapped_recommendation.get("reply") or "분석과 추천을 완료했습니다.").strip()
+        return {
+            "intent": "hybrid",
+            "reply": reply,
+            "session_id": session_id,
+            "recommendations": recommendations,
+            "coordinate_sets": mapped_recommendation.get("coordinate_sets") or [],
+            "style": style,
+            "summary": {
+                "one_line": reply,
+                "next_action": str(summary_payload.get("next_action") or "").strip(),
+            },
+            "ui_actions": _assistant_orchestrate_ui_actions("hybrid", recommendations),
+            "fallback": False,
+        }
+
+    reply = str(data.get("reply") or "").strip() or "지금은 답변을 정리하지 못했습니다. 다른 질문으로 다시 시도해보세요."
+    return {
+        "intent": "chat",
+        "reply": reply,
+        "session_id": str(data.get("session_id") or session_id).strip() or session_id,
+        "recommendations": [],
+        "coordinate_sets": [],
+        "style": None,
+        "summary": None,
+        "ui_actions": [],
         "fallback": False,
     }
 
