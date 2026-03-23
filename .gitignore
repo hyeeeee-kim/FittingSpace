@@ -53,3 +53,10 @@ deploy_single_min/runtime/jobs/
 deploy_single_min/runtime/logs/
 deploy_single_min/runtime/realtime/
 deploy_single_min/runtime/overlays/
+
+# catVtonAzure big files and logs
+*.jar
+ngrok.exe
+ngrok*.zip
+*logs.txt
+*logs_utf8.txt
